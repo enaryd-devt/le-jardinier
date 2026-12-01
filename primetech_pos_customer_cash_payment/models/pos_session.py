@@ -394,6 +394,64 @@ class PosSession(models.Model):
             (withdrawal_line | deposit_lines).reconcile()
             payment.pos_deposit_payment_ids = [(4, deposit.id) for deposit in linked_deposits]
 
+    def _pos_apply_payment_settlement(self, payment, opening_line_ids=None):
+        """Reconcile a posted POS partner payment according to its nature."""
+        self.ensure_one()
+        partner_type, payment_type = payment.partner_type, payment.payment_type
+        settlement_type = payment.pos_settlement_type
+        if partner_type == "customer" and payment_type == "inbound":
+            if settlement_type == "loan_repayment":
+                self._reconcile_pos_loan_repayment(payment)
+            elif settlement_type == "credit_sale":
+                self._reconcile_pos_credit_sale_payment(payment)
+                if self._reconcile_pos_remaining_opening_debts(payment):
+                    # The remaining credit is deliberately a deposit: it will
+                    # be auto-applied to the next invoice or can be withdrawn.
+                    payment.pos_settlement_type = "deposit"
+            elif settlement_type == "opening_debt":
+                self._reconcile_pos_opening_debt_payment(payment, opening_line_ids or [])
+            elif settlement_type == "deposit":
+                self._reconcile_pos_remaining_opening_debts(payment)
+        elif partner_type == "customer" and settlement_type == "deposit_withdrawal":
+            self._reconcile_pos_deposit_withdrawal(payment)
+        elif partner_type == "supplier" and settlement_type == "vendor_bill":
+            self._reconcile_pos_supplier_bill_payment(payment)
+        elif partner_type == "supplier" and settlement_type == "vendor_refund":
+            self._reconcile_pos_supplier_refund(payment)
+        elif partner_type == "supplier" and settlement_type == "supplier_advance_refund":
+            self._reconcile_pos_supplier_advance_refund(payment)
+
+    def _pos_link_cash_statement_line(self, payment, label):
+        """Record the cash movement of a POS partner payment in the session.
+
+        This line is deliberately retained for the cash journal: POS closing
+        uses it to calculate the physical cash expected in the drawer.  It
+        clears the payment's suspense line, so the cash and receivable are each
+        recorded exactly once.  An existing line (payment corrected after the
+        session closing) is reused instead of creating a second one.
+        """
+        self.ensure_one()
+        journal = payment.journal_id
+        suspense_account = journal.suspense_account_id
+        statement_line = self.env["account.bank.statement.line"].search(
+            [("pos_customer_cash_payment_id", "=", payment.id)], limit=1)
+        if not statement_line:
+            sign = 1 if payment.payment_type == "inbound" else -1
+            statement_line = self.env["account.bank.statement.line"].create({
+                "pos_session_id": self.id, "journal_id": journal.id, "amount": sign * payment.amount,
+                "date": payment.date, "payment_ref": label,
+                "partner_id": False,
+                "counterpart_account_id": suspense_account.id,
+                "pos_customer_cash_payment_id": payment.id,
+            })
+        suspense_lines = (payment.move_id.line_ids | statement_line.move_id.line_ids).filtered(
+            lambda line: line.account_id == suspense_account and not line.reconciled)
+        if suspense_lines and not suspense_account.reconcile:
+            suspense_account.sudo().write({"reconcile": True})
+        if len(suspense_lines) > 1:
+            suspense_lines.reconcile()
+        return statement_line
+
     @api.model
     def pos_customer_payment_partners(self, session_id, search_term="", offset=0, limit=100, partner_type=False):
         """Search every active contact available to the POS user, by pages."""
@@ -643,44 +701,8 @@ class PosSession(models.Model):
             part for part in (session.name, payment.name, reason) if part
         )
         session._set_payment_label(payment, payment_label)
-        if partner_type == "customer" and payment_type == "inbound":
-            if settlement_type == "loan_repayment":
-                session._reconcile_pos_loan_repayment(payment)
-            elif settlement_type == "credit_sale":
-                session._reconcile_pos_credit_sale_payment(payment)
-                if session._reconcile_pos_remaining_opening_debts(payment):
-                    # The remaining credit is deliberately a deposit: it will
-                    # be auto-applied to the next invoice or can be withdrawn.
-                    payment.pos_settlement_type = "deposit"
-            elif settlement_type == "opening_debt":
-                session._reconcile_pos_opening_debt_payment(payment, opening_line_ids)
-            elif settlement_type == "deposit":
-                session._reconcile_pos_remaining_opening_debts(payment)
-        elif partner_type == "customer" and settlement_type == "deposit_withdrawal":
-            session._reconcile_pos_deposit_withdrawal(payment)
-        elif partner_type == "supplier" and settlement_type == "vendor_bill":
-            session._reconcile_pos_supplier_bill_payment(payment)
-        elif partner_type == "supplier" and settlement_type == "vendor_refund":
-            session._reconcile_pos_supplier_refund(payment)
-        elif partner_type == "supplier" and settlement_type == "supplier_advance_refund":
-            session._reconcile_pos_supplier_advance_refund(payment)
-
-        # This line is deliberately retained for the cash journal: POS closing uses it to calculate the
-        # physical cash expected in the drawer.  It clears the payment's suspense
-        # line, so the cash and receivable are each recorded exactly once.
-        sign = 1 if payment_type == "inbound" else -1
-        statement_line = self.env["account.bank.statement.line"].create({
-            "pos_session_id": session.id, "journal_id": journal.id, "amount": sign * amount,
-            "date": fields.Date.context_today(session), "payment_ref": payment_label,
-            "partner_id": False,
-            "counterpart_account_id": suspense_account.id,
-            "pos_customer_cash_payment_id": payment.id,
-        })
-        suspense_lines = payment.move_id.line_ids.filtered(lambda line: line.account_id == suspense_account and not line.reconciled) | statement_line.move_id.line_ids.filtered(lambda line: line.account_id == suspense_account and not line.reconciled)
-        if suspense_lines and not suspense_account.reconcile:
-            suspense_account.sudo().write({"reconcile": True})
-        if suspense_lines:
-            suspense_lines.reconcile()
+        session._pos_apply_payment_settlement(payment, opening_line_ids)
+        session._pos_link_cash_statement_line(payment, payment_label)
         # Every accounting entry of this operation now exists; the value shown
         # on the receipt is the real balance after this incoming/outgoing payment.
         after, after_direction = session._pos_partner_global_balance(partner)

@@ -36,4 +36,32 @@
         <field name="domain">[('pos_customer_cash_payment', '=', True)]</field>
         <field name="context">{'search_default_pos_customer_cash': 1}</field>
     </record>
+    <record id="view_account_payment_form_pos_reset" model="ir.ui.view">
+        <field name="name">account.payment.form.pos.reset</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_draft']" position="attributes">
+                <attribute name="invisible">state in ('draft') or pos_customer_cash_payment</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_draft']" position="after">
+                <field name="pos_customer_cash_payment" invisible="1"/>
+                <field name="pos_can_reset" invisible="1"/>
+                <button name="action_pos_open_reset_wizard" type="object" string="Corriger (remettre en brouillon)"
+                        class="btn btn-secondary" invisible="not pos_can_reset"
+                        groups="point_of_sale.group_pos_manager,account.group_account_manager"/>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <field name="pos_reset_pending" invisible="1"/>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not pos_reset_pending">
+                    <strong>Paiement POS en cours de correction.</strong>
+                    Corrigez-le puis cliquez sur « Confirmer » : ses rapprochements et le mouvement de caisse de la
+                    session seront refaits.
+                    <span invisible="not pos_reset_locked_amount"> Session clôturée : le montant doit rester
+                        <field name="pos_reset_locked_amount" widget="monetary" class="d-inline fw-bold"/>.</span>
+                    <div class="mt-1">Motif : <field name="pos_reset_reason" class="d-inline"/></div>
+                </div>
+            </xpath>
+        </field>
+    </record>
 </odoo>

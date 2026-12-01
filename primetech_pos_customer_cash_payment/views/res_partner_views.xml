@@ -12,7 +12,7 @@
                     <div>
                         <div class="fw-semibold">Solde partenaire</div>
                         <span class="me-2"><field name="pos_partner_balance_direction" readonly="1" nolabel="1"/></span>
-                        <strong><field name="pos_partner_balance_amount" readonly="1" nolabel="1" widget="monetary"/></strong>
+                        <button name="action_open_pos_balance_lines" type="object" class="btn btn-link p-0 fw-bold align-baseline o_pos_balance_link" title="Voir les écritures qui composent ce solde"><field name="pos_partner_balance_amount" readonly="1" nolabel="1" widget="monetary"/> <i class="fa fa-external-link small ms-1"/></button>
                     </div>
                 </div>
                 <div class="alert alert-info d-flex align-items-center gap-2 mt-2 mb-0" role="status" invisible="pos_partner_balance_direction_code != 'company_owes'">
@@ -20,7 +20,7 @@
                     <div>
                         <div class="fw-semibold">Solde partenaire</div>
                         <span class="me-2"><field name="pos_partner_balance_direction" readonly="1" nolabel="1"/></span>
-                        <strong><field name="pos_partner_balance_amount" readonly="1" nolabel="1" widget="monetary"/></strong>
+                        <button name="action_open_pos_balance_lines" type="object" class="btn btn-link p-0 fw-bold align-baseline o_pos_balance_link" title="Voir les écritures qui composent ce solde"><field name="pos_partner_balance_amount" readonly="1" nolabel="1" widget="monetary"/> <i class="fa fa-external-link small ms-1"/></button>
                     </div>
                 </div>
                 <div class="border rounded d-flex align-items-center gap-2 mt-2 mb-0 px-3 py-2" role="status" invisible="pos_partner_balance_direction_code != 'settled'">
@@ -28,7 +28,7 @@
                     <div>
                         <div class="fw-semibold">Solde partenaire</div>
                         <span class="me-2"><field name="pos_partner_balance_direction" readonly="1" nolabel="1"/></span>
-                        <strong><field name="pos_partner_balance_amount" readonly="1" nolabel="1" widget="monetary"/></strong>
+                        <button name="action_open_pos_balance_lines" type="object" class="btn btn-link p-0 fw-bold align-baseline o_pos_balance_link" title="Voir les écritures qui composent ce solde"><field name="pos_partner_balance_amount" readonly="1" nolabel="1" widget="monetary"/> <i class="fa fa-external-link small ms-1"/></button>
                     </div>
                 </div>
             </field>
@@ -55,6 +55,44 @@
                     </div>
                 </div>
             </xpath>
+        </field>
+    </record>
+    <record id="view_res_partner_form_pos_payments_button" model="ir.ui.view">
+        <field name="name">res.partner.form.pos.payments.button</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_open_partner_payments" type="object" class="oe_stat_button" icon="fa-money"
+                        groups="account.group_account_invoice,account.group_account_readonly">
+                    <div class="o_field_widget o_stat_info">
+                        <span class="o_stat_value"><field name="pos_payment_count"/></span>
+                        <span class="o_stat_text">Paiements</span>
+                    </div>
+                </button>
+            </div>
+        </field>
+    </record>
+
+    <record id="view_move_line_partner_balance_list" model="ir.ui.view">
+        <field name="name">account.move.line.list.partner.balance</field>
+        <field name="model">account.move.line</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Écritures du solde" create="0" edit="0" delete="0" default_order="date, id">
+                <field name="date"/>
+                <field name="move_id" string="Pièce"/>
+                <field name="journal_id" optional="show"/>
+                <field name="account_id" optional="show"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="name" string="Libellé"/>
+                <field name="date_maturity" optional="show"/>
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="debit" sum="Débit"/>
+                <field name="credit" sum="Crédit"/>
+                <field name="amount_residual" string="Restant dû" sum="Solde"
+                       decoration-danger="amount_residual &gt; 0" decoration-info="amount_residual &lt; 0"/>
+            </list>
         </field>
     </record>
 </odoo>

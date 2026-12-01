@@ -1,3 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_partner_balance_receipt_wizard_pos_user,partner.balance.receipt.wizard.pos.user,model_primetech_partner_balance_receipt_wizard,point_of_sale.group_pos_user,1,1,1,1
 access_partner_balance_receipt_wizard_account_user,partner.balance.receipt.wizard.account.user,model_primetech_partner_balance_receipt_wizard,account.group_account_user,1,1,1,1
+access_pos_payment_reset_wizard_pos_manager,pos.payment.reset.wizard.pos.manager,model_pos_payment_reset_wizard,point_of_sale.group_pos_manager,1,1,1,1
+access_pos_payment_reset_wizard_account_manager,pos.payment.reset.wizard.account.manager,model_pos_payment_reset_wizard,account.group_account_manager,1,1,1,1
