@@ -8,7 +8,7 @@
           <div class="pt-hr-v2-heading"><span class="pt-hr-v2-heading-icon"><i class="fa fa-users"/></span><div><h1>Tableau de bord – Ressources humaines</h1><p>Vue d'ensemble des effectifs, présences, congés et paie</p></div></div>
           <section class="pt-hr-v2-filters">
             <label>Département<select t-model="state.departmentId" t-on-change="onDepartmentChange"><option value="">Tous les départements</option><t t-foreach="state.departmentOptions" t-as="department" t-key="department.id"><option t-att-value="department.id"><t t-esc="department.name"/></option></t></select></label>
-            <label>Période<select t-model="state.period" t-on-change="onGlobalPeriodChange"><option value="today">Aujourd'hui</option><option value="week">Cette semaine</option><option value="month">Ce mois</option><option value="quarter">Ce trimestre</option><option value="year">Cette année</option><option value="custom">Période</option></select></label>
+            <label>Période<select t-model="state.period" t-on-change="onGlobalPeriodChange"><option value="today">Aujourd'hui</option><option value="yesterday">Hier</option><option value="week">Cette semaine</option><option value="month">Ce mois</option><option value="quarter">Ce trimestre</option><option value="year">Cette année</option><option value="custom">Période</option></select></label>
             <t t-if="state.period === 'custom'"><label>Du<input type="date" t-model="state.dateFrom" t-on-change="(ev) => this.onGlobalDateChange('dateFrom', ev)"/></label><label>Au<input type="date" t-model="state.dateTo" t-on-change="(ev) => this.onGlobalDateChange('dateTo', ev)"/></label></t>
           </section>
         </header>

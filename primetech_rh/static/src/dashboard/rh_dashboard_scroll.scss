@@ -1,0 +1,22 @@
+.pt-rh-dashboard {
+    height: calc(100vh - 46px);
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* The Odoo action container must not own the scroll area: it can otherwise
+   retain a stale computed height after opening another action or resizing. */
+.o_action:has(.pt-rh-dashboard) {
+    position: relative;
+    min-height: 0;
+    overflow: hidden !important;
+}
+
+.o_action:has(.pt-rh-dashboard) .pt-rh-dashboard {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    max-height: none;
+}

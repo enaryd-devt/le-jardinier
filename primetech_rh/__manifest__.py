@@ -17,7 +17,7 @@
     # Check https://github.com/odoo/odoo/blob/13.0/odoo/addons/base/data/ir_module_category_data.xml
     # for the full list
     'category': 'Human Resources',
-    'version': '18.0.1.0.0',
+    'version': '18.0.1.0.2',
     'post_init_hook': 'post_init_hook',
 
     # any module necessary for this one to work correctly
@@ -92,6 +92,8 @@
             'primetech_rh/static/src/dashboard/rh_dashboard_leaves.scss',
             'primetech_rh/static/src/dashboard/rh_dashboard_actions.scss',
             'primetech_rh/static/src/dashboard/rh_dashboard_charts.scss',
+            'primetech_rh/static/src/dashboard/rh_dashboard_scroll.scss',
+            'primetech_rh/static/src/dashboard/contract_salary.scss',
         ],
     },
 

@@ -1,6 +1,6 @@
 {
     'name': 'Fiscalité',
-    'version': '18.0.2.3.0',
+    'version': '18.0.2.3.1',
     'summary': 'Préparation fiscale connectée à la comptabilité, aux factures, au POS et aux règlements',
     'description': '''Préparation et contrôle fiscal pour Odoo 18.
 
@@ -11,7 +11,7 @@ précomptes, crédits, ajustements, échéances et sources sont traçables.''',
     'website': 'https://primetechafrik.com',
     'category': 'Comptabilité',
     'license': 'LGPL-3',
-    'depends': ['base', 'web', 'mail', 'account', 'point_of_sale', 'payroll'],
+    'depends': ['base', 'web', 'mail', 'account', 'point_of_sale', 'primetech_rh'],
     'data': [
         'security/security.xml',
         'security/ir.model.access.csv',

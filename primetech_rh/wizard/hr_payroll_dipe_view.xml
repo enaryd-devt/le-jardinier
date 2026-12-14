@@ -4,7 +4,7 @@
         <field name="name">hr.payroll.dipe.form</field>
         <field name="model">hr.payroll.dipe</field>
         <field name="arch" type="xml">
-            <form string="Generate DIPE">
+            <form string="Déclaration Individuelle de la Paie et d'Effectif (DIPE)">
                 <sheet>
                     <group>
                         <group>
@@ -41,7 +41,7 @@
 
     <!-- Wizard Action -->
     <record id="action_view_wizard_payroll_dipe" model="ir.actions.act_window">
-        <field name="name">Exporter la DIPE</field>
+        <field name="name">Exporter la Déclaration Individuelle de la Paie et d'Effectif (DIPE)</field>
         <field name="res_model">hr.payroll.dipe</field>
         <field name="view_mode">form</field>
         <field name="view_id" ref="hr_payroll_dipe_view_form"/>

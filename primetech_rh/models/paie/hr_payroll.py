@@ -22,14 +22,9 @@ class HrPayslipRun(models.Model):
 
     @api.depends('date_start')
     def _get_pay_period(self):
-        if self.date_start:
-            period = self.env['hr.pai.period'].search([('date_start', '<=', self.date_start), ('date_stop', '>=', self.date_start), ('state', '=', 'draft')])
-            get = len(period) >= 1
-            if get:
-                self.period_id = period[0].id
-            else:
-                self.period_id = False
-                raise ValidationError(_('Warning!\nNo pay period corresponds to this date.'))
+        for run in self:
+            period = self.env['hr.pai.period'].search([('date_start', '<=', run.date_start), ('date_stop', '>=', run.date_start), ('state', '=', 'draft')], limit=1) if run.date_start else False
+            run.period_id = period
 
 
 class HrPayslip(models.Model):
@@ -45,20 +40,93 @@ class HrPayslip(models.Model):
                 \n* When user cancel payslip the status is \'Rejected\'.""")
     seniority = fields.Integer('Seniority')
     period_id = fields.Many2one('hr.pai.period', string='Pay Period', compute="_get_pay_period", store=True)
-    category_id = fields.Many2one('hr.employee.category', string='Category', tracking=True)
-    echelon_id = fields.Many2one('hr.paie.echelon', string='Echelon', tracking=True)
+    struct_id = fields.Many2one(
+        'hr.payroll.structure',
+        string='Structure',
+        readonly=True,
+        compute='_compute_contract_structure',
+        store=True,
+    )
+    category_id = fields.Many2one(
+        'hr.employee.category',
+        string='Category',
+        tracking=True,
+        compute='_compute_employee_classification',
+        store=True,
+    )
+    echelon_id = fields.Many2one(
+        'hr.paie.echelon',
+        string='Echelon',
+        tracking=True,
+        compute='_compute_employee_classification',
+        store=True,
+    )
+    use_attendance_for_worked_days = fields.Boolean(
+        string='Calculer selon les pointages',
+        default=False,
+        help='Lorsque cette option est activée, les jours et heures travaillés '
+             'du bulletin sont calculés à partir des pointages validés. '
+             'Sinon, le calendrier contractuel est utilisé.',
+    )
+
+    @api.constrains('employee_id', 'date_from', 'date_to', 'state')
+    def _check_no_overlapping_payslips(self):
+        """Prevent two active payslips from covering the same period."""
+        for payslip in self:
+            if not payslip.employee_id or not payslip.date_from or not payslip.date_to:
+                continue
+            if payslip.date_from > payslip.date_to:
+                raise ValidationError(_('La date de début doit précéder la date de fin du bulletin.'))
+            if payslip.state == 'cancel':
+                continue
+            conflict = self.search([
+                ('id', '!=', payslip.id),
+                ('employee_id', '=', payslip.employee_id.id),
+                ('state', '!=', 'cancel'),
+                ('date_from', '<=', payslip.date_to),
+                ('date_to', '>=', payslip.date_from),
+            ], limit=1)
+            if conflict:
+                raise ValidationError(_(
+                    "Un bulletin existe déjà pour %(employee)s sur la période "
+                    "du %(start)s au %(end)s. Les périodes de paie ne peuvent "
+                    "pas se chevaucher."
+                ) % {
+                    'employee': payslip.employee_id.name,
+                    'start': conflict.date_from,
+                    'end': conflict.date_to,
+                })
+
+    @api.depends('contract_id.struct_id', 'employee_id')
+    def _compute_contract_structure(self):
+        """Carry the selected contract's salary structure to the payslip."""
+        for payslip in self:
+            contract = payslip.contract_id
+            if not contract and payslip.employee_id:
+                contract = payslip.employee_id._get_contracts(
+                    date_from=payslip.date_from,
+                    date_to=payslip.date_to,
+                )[:1]
+            payslip.struct_id = contract.struct_id if contract else False
+
+    @api.depends(
+        'employee_id.category_id',
+        'employee_id.echelon_id',
+        'contract_id.category_id',
+        'contract_id.echelon_id',
+    )
+    def _compute_employee_classification(self):
+        for payslip in self:
+            employee = payslip.employee_id
+            contract = payslip.contract_id
+            payslip.category_id = (contract.category_id or employee.category_id) if employee else False
+            payslip.echelon_id = (contract.echelon_id or employee.echelon_id) if employee else False
 
     @api.depends('date_from')
     def _get_pay_period(self):
-        if self.date_from:
-            period = self.env['hr.pai.period'].search([('date_start', '<=', self.date_from), ('date_stop', '>=', self.date_from), ('state', '=', 'draft')])
-            get = len(period) >= 1
-            if get:
-                self.period_id = period[0].id
-            else:
-                self.period_id = False
-                self.date_from = False
-                raise ValidationError(_('Warning!\nNo pay period corresponds to this date.'))
+        for slip in self:
+            period = self.env['hr.pai.period'].search([('date_start', '<=', slip.date_from), ('date_stop', '>=', slip.date_from), ('state', '=', 'draft')], limit=1) if slip.date_from else False
+            slip.period_id = period
 
     def action_payslip_draft(self):
         return self.write({'state': 'draft'})
@@ -77,6 +145,9 @@ class HrPayslip(models.Model):
         @param contract_ids: list of contract id
         @return: returns a list of dict containing the input that should be applied for the given contract between date_from and date_to
         """
+        if len(self) == 1 and self.use_attendance_for_worked_days:
+            return self._get_attendance_worked_day_lines(contracts, date_from, date_to)
+
         res = []
         for contract in contracts.filtered(lambda contract: contract.resource_calendar_id):
             work_days = 30
@@ -99,6 +170,64 @@ class HrPayslip(models.Model):
                 'contract_id': contract.id,
             })
         return res
+
+    def _get_attendance_worked_day_lines(self, contracts, date_from, date_to):
+        """Build WORK100 from the employee's closed attendance records."""
+        self.ensure_one()
+        res = []
+        start = datetime.combine(date_from, datetime.min.time())
+        stop = datetime.combine(date_to + timedelta(days=1), datetime.min.time())
+        Attendance = self.env['hr.attendance']
+
+        for contract in contracts.filtered(lambda c: c.resource_calendar_id):
+            attendances = Attendance.search([
+                ('employee_id', '=', contract.employee_id.id),
+                ('check_in', '>=', fields.Datetime.to_string(start)),
+                ('check_in', '<', fields.Datetime.to_string(stop)),
+                ('check_out', '!=', False),
+            ])
+            worked_dates = set()
+            for attendance in attendances:
+                if attendance.check_in:
+                    local_check_in = fields.Datetime.context_timestamp(
+                        self, attendance.check_in
+                    )
+                    worked_dates.add(local_check_in.date())
+
+            res.append({
+                'name': _('Jours pointés'),
+                'sequence': 1,
+                'code': 'WORK100',
+                'number_of_days': float(len(worked_dates)),
+                'number_of_hours': sum(attendances.mapped('worked_hours')),
+                'contract_id': contract.id,
+            })
+            res.append({
+                'name': _('Jours non travaillés'),
+                'sequence': 2,
+                'code': 'UNPAID',
+                'number_of_days': 0.0,
+                'number_of_hours': 0.0,
+                'contract_id': contract.id,
+            })
+        return res
+
+    def _refresh_worked_day_lines_from_selection(self):
+        for payslip in self:
+            if not payslip.date_from or not payslip.date_to:
+                continue
+            lines = payslip.get_worked_day_lines(
+                payslip._get_employee_contracts(),
+                payslip.date_from,
+                payslip.date_to,
+            )
+            payslip.worked_days_line_ids = [(5, 0, 0)] + [
+                (0, 0, line) for line in lines
+            ]
+
+    def compute_sheet(self):
+        self._refresh_worked_day_lines_from_selection()
+        return super().compute_sheet()
 
     @api.model
     def get_inputs(self, contracts, date_from, date_to):
@@ -303,6 +432,14 @@ class HrPayslip(models.Model):
         if self.employee_id:
             self.category_id = self.employee_id.category_id.id
             self.echelon_id = self.employee_id.echelon_id.id
+
+    @api.onchange('use_attendance_for_worked_days')
+    def _onchange_use_attendance_for_worked_days(self):
+        self._refresh_worked_day_lines_from_selection()
+
+    @api.onchange('contract_id')
+    def _onchange_contract_structure(self):
+        self.struct_id = self.contract_id.struct_id if self.contract_id else False
 
 
 class HrPayslipLine(models.Model):

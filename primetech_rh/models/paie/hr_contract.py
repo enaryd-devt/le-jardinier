@@ -22,16 +22,47 @@ class HrContract(models.Model):
     seniority_bonus = fields.Integer(string='Seniority bonus', compute='_get_seniority_bonus')
     sal_gross = fields.Integer('Gross Salary', compute="_get_sal_gross", store=True)
     seniority_base_amount = fields.Integer('Seniority base Amount', compute="get_seniority_base_compute", store=True)
-    category_id = fields.Many2one('hr.employee.category', string='Category', tracking=True)
-    echelon_id = fields.Many2one('hr.paie.echelon', string='Echelon', tracking=True)
+    category_id = fields.Many2one(
+        'hr.employee.category',
+        string='Category',
+        tracking=True,
+        compute='_compute_employee_classification',
+        store=True,
+    )
+    echelon_id = fields.Many2one(
+        'hr.paie.echelon',
+        string='Echelon',
+        tracking=True,
+        compute='_compute_employee_classification',
+        store=True,
+    )
+
+    @api.depends('employee_id.category_id', 'employee_id.echelon_id')
+    def _compute_employee_classification(self):
+        """Keep the contract classification synchronized with its employee.
+
+        Category and echelon are optional, so an employee without either
+        value simply leaves the corresponding contract field empty.
+        """
+        for contract in self:
+            employee = contract.employee_id
+            contract.category_id = employee.category_id if employee else False
+            contract.echelon_id = employee.echelon_id if employee else False
 
     @api.depends('employee_id.category_id')
     def get_seniority_base_compute(self):
+        # Les grilles sont des données du module : pendant son installation, les
+        # contrats existants sont calculés avant leur chargement (montant à 0,
+        # recalculé par post_init_hook).
+        echelon = self.env.ref('primetech_rh.grille_sal_echel_A', raise_if_not_found=False)
+        except_category = self.env.ref('primetech_rh.grille_sal_cat_12', raise_if_not_found=False)
+        grid_line_obj = self.env['hr.paie.grid.line']
         for contract in self :
-            grid_line_obj = self.env['hr.paie.grid.line']
-            echelon_id = self.env.ref('primetech_rh.grille_sal_echel_A').id
-            category_id = self.employee_id.except_cat and self.env.ref('primetech_rh.grille_sal_cat_12') or contract.employee_id.category_id
-            grid_line_ids = grid_line_obj.search([('category_id', '=', contract.category_id.id), ('echelon_id', '=', echelon_id)])
+            category = contract.employee_id.except_cat and except_category or contract.employee_id.category_id
+            if not echelon or not category:
+                contract.seniority_base_amount = 0
+                continue
+            grid_line_ids = grid_line_obj.search([('category_id', '=', category.id), ('echelon_id', '=', echelon.id)], limit=1)
 
             contract.seniority_base_amount = grid_line_ids.sal_base or 0
     

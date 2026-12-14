@@ -1,0 +1,30 @@
+.o_form_view .pt-contract-wage {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: max-content;
+    max-width: 100%;
+}
+
+.o_form_view .pt-contract-wage .pt-contract-wage-value {
+    flex: 0 0 auto;
+    width: 11rem;
+    min-width: 11rem;
+}
+
+.o_form_view .pt-contract-wage [name="wage_period_label"] {
+    flex: 0 0 auto;
+    margin: 0 !important;
+    white-space: nowrap;
+}
+
+@media (max-width: 576px) {
+    .o_form_view .pt-contract-wage {
+        width: 100%;
+    }
+
+    .o_form_view .pt-contract-wage .pt-contract-wage-value {
+        width: 9rem;
+        min-width: 9rem;
+    }
+}

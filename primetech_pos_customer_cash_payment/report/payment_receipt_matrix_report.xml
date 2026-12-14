@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Reçu de paiement pour imprimante matricielle : une seule colonne lue
+         de haut en bas, noir sur blanc, sans en-tête ni pied de page Odoo. -->
+    <record id="paperformat_payment_receipt_matrix" model="report.paperformat">
+        <field name="name">Reçu de paiement - matricielle</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">6</field>
+        <field name="margin_bottom">6</field>
+        <field name="margin_left">8</field>
+        <field name="margin_right">8</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="account.action_report_payment_receipt" model="ir.actions.report">
+        <field name="paperformat_id" ref="paperformat_payment_receipt_matrix"/>
+    </record>
+
+    <template id="report_payment_receipt_matrix_document">
+        <t t-call="web.basic_layout">
+            <t t-set="o" t-value="o.with_context(lang=lang)"/>
+            <t t-set="company" t-value="o.company_id"/>
+            <t t-set="inbound" t-value="o.payment_type == 'inbound'"/>
+            <t t-set="is_customer" t-value="o.partner_type == 'customer'"/>
+            <t t-set="balance" t-value="o._get_partner_receipt_balance_values()"/>
+            <t t-set="who" t-value="'Le client' if is_customer else 'Le fournisseur'"/>
+            <t t-set="documents" t-value="o._get_receipt_settled_documents()"/>
+            <t t-set="amount_words" t-value="o._get_receipt_amount_in_words()"/>
+            <t t-set="money" t-value="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+            <t t-set="settlement_labels" t-value="dict(o._fields['pos_settlement_type']._description_selection(o.env))"/>
+            <div class="page pt-matrix-receipt">
+                <style>
+                    .pt-matrix-receipt { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 13px; line-height: 1.35; }
+                    .pt-matrix-receipt table { width: 100%; border-collapse: collapse; }
+                    .pt-matrix-receipt td, .pt-matrix-receipt th { padding: 4px 6px; vertical-align: top; color: #000; }
+                    .pt-mr-company { font-size: 20px; font-weight: bold; letter-spacing: .5px; text-transform: uppercase; }
+                    .pt-mr-small { font-size: 11px; }
+                    .pt-mr-rule { border-top: 3px double #000; margin: 6px 0 8px; }
+                    .pt-mr-title { border: 2px solid #000; padding: 6px 10px; margin-bottom: 8px; }
+                    .pt-mr-title td { padding: 0; }
+                    .pt-mr-title-label { font-size: 18px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+                    .pt-mr-section { font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #000; padding: 2px 0; margin: 10px 0 4px; }
+                    .pt-mr-info td.pt-mr-label { width: 34%; font-weight: bold; }
+                    .pt-mr-info tr td { border-bottom: 1px dotted #000; }
+                    .pt-mr-amount { border: 2px solid #000; padding: 8px 10px; margin-top: 10px; }
+                    .pt-mr-amount-value { font-size: 24px; font-weight: bold; text-align: right; }
+                    .pt-mr-grid th { border-top: 1px solid #000; border-bottom: 1px solid #000; font-size: 11px; text-transform: uppercase; text-align: left; }
+                    .pt-mr-grid td { border-bottom: 1px dotted #000; }
+                    .pt-mr-grid .pt-mr-num { text-align: right; white-space: nowrap; }
+                    .pt-mr-balance td { border: 1px solid #000; padding: 6px 8px; }
+                    .pt-mr-balance .pt-mr-final td { border: 2px solid #000; font-weight: bold; font-size: 15px; }
+                    .pt-mr-sign td { width: 50%; padding: 0 10px; text-align: center; }
+                    .pt-mr-sign-box { border: 1px solid #000; height: 26mm; margin-top: 4px; }
+                </style>
+
+                <!-- 1. Émetteur -->
+                <div class="pt-mr-company" t-out="company.name"/>
+                <div class="pt-mr-small">
+                    <t t-set="address" t-value="', '.join(part for part in [company.street, company.street2, company.city, company.country_id.name] if part)"/>
+                    <div t-if="address" t-out="address"/>
+                    <div>
+                        <t t-if="company.phone">Tél. : <t t-out="company.phone"/></t>
+                        <t t-if="company.phone and company.email"> · </t>
+                        <t t-if="company.email">E-mail : <t t-out="company.email"/></t>
+                    </div>
+                    <div>
+                        <t t-if="company.vat"><t t-if="'NIU' not in company.vat.upper()">NIU : </t><t t-out="company.vat"/></t>
+                        <t t-if="company.vat and company.company_registry"> · </t>
+                        <t t-if="company.company_registry"><t t-if="'RC' not in company.company_registry.upper()">RCCM : </t><t t-out="company.company_registry"/></t>
+                    </div>
+                </div>
+                <div class="pt-mr-rule"/>
+
+                <!-- 2. Titre et numéro -->
+                <div class="pt-mr-title">
+                    <table>
+                        <tr>
+                            <td class="pt-mr-title-label">
+                                <t t-if="inbound">Reçu de paiement</t>
+                                <t t-else="">Reçu de décaissement</t>
+                            </td>
+                            <td style="text-align:right; font-size:15px; font-weight:bold;">
+                                N° <t t-out="o.name or 'Brouillon'"/>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="pt-mr-small">Date du règlement : <span t-field="o.date"/></td>
+                            <td class="pt-mr-small" style="text-align:right;">
+                                <t t-if="o.state == 'draft'">BROUILLON - non validé</t>
+                                <t t-elif="o.state == 'canceled'">ANNULÉ</t>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+
+                <!-- 3. Partenaire -->
+                <div class="pt-mr-section"><t t-if="is_customer">Client</t><t t-else="">Fournisseur</t></div>
+                <table class="pt-mr-info">
+                    <tr><td class="pt-mr-label">Nom</td><td style="font-size:15px; font-weight:bold;"><t t-out="o.partner_id.display_name"/></td></tr>
+                    <tr t-if="o.partner_id.phone or o.partner_id.mobile"><td class="pt-mr-label">Téléphone</td><td><t t-out="o.partner_id.phone or o.partner_id.mobile"/></td></tr>
+                    <tr t-if="o.partner_id.ref"><td class="pt-mr-label">Code</td><td><t t-out="o.partner_id.ref"/></td></tr>
+                </table>
+
+                <!-- 4. Détails du règlement -->
+                <div class="pt-mr-section">Détails du règlement</div>
+                <table class="pt-mr-info">
+                    <tr><td class="pt-mr-label">Mode de paiement</td><td><t t-out="o.journal_id.name"/><t t-if="o.payment_method_line_id"> - <t t-out="o.payment_method_line_id.name"/></t></td></tr>
+                    <tr t-if="o.pos_settlement_type"><td class="pt-mr-label">Nature</td><td><t t-out="settlement_labels.get(o.pos_settlement_type, '')"/></td></tr>
+                    <tr t-if="o.pos_session_id"><td class="pt-mr-label">Session de caisse</td><td><t t-out="o.pos_session_id.name"/></td></tr>
+                    <tr t-if="o.memo"><td class="pt-mr-label">Libellé</td><td><t t-out="o.memo"/></td></tr>
+                </table>
+
+                <!-- 5. Montant -->
+                <div class="pt-mr-amount">
+                    <table>
+                        <tr>
+                            <td style="padding:0; font-size:14px; font-weight:bold; text-transform:uppercase; vertical-align:middle;">
+                                <t t-if="inbound">Montant reçu</t><t t-else="">Montant versé</t>
+                            </td>
+                            <td class="pt-mr-amount-value" style="padding:0;"><span t-out="o.amount" t-options="money"/></td>
+                        </tr>
+                    </table>
+                    <div t-if="amount_words" class="pt-mr-small" style="margin-top:4px;">
+                        Arrêté le présent reçu à la somme de : <strong t-out="amount_words"/>
+                    </div>
+                </div>
+
+                <!-- 6. Pièces réglées -->
+                <t t-if="documents">
+                    <div class="pt-mr-section">Pièces réglées par ce paiement</div>
+                    <table class="pt-mr-grid">
+                        <thead>
+                            <tr>
+                                <th>Pièce</th>
+                                <th>Date</th>
+                                <th class="pt-mr-num">Montant</th>
+                                <th class="pt-mr-num">Réglé ici</th>
+                                <th class="pt-mr-num">Reste dû</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="documents" t-as="doc">
+                                <td><t t-out="doc['name']"/><t t-if="doc['ref']"> <span class="pt-mr-small">(<t t-out="doc['ref']"/>)</span></t></td>
+                                <td><t t-out="doc['date'] and doc['date'].strftime('%d/%m/%Y') or ''"/></td>
+                                <td class="pt-mr-num"><span t-out="doc['total']" t-options="money"/></td>
+                                <td class="pt-mr-num"><strong><span t-out="doc['paid']" t-options="money"/></strong></td>
+                                <td class="pt-mr-num"><span t-out="doc['residual']" t-options="money"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </t>
+
+                <!-- 7. Situation du partenaire -->
+                <t t-if="o.partner_id">
+                    <div class="pt-mr-section">Situation du compte <t t-if="is_customer">client</t><t t-else="">fournisseur</t></div>
+                    <table class="pt-mr-balance">
+                        <tr>
+                            <td style="width:40%;">Solde avant le règlement</td>
+                            <td style="width:30%;"><t t-out="(balance['before_label'] or '').replace('Le partenaire', who)"/></td>
+                            <td class="pt-mr-num" style="text-align:right;"><span t-out="balance['before_amount']" t-options="money"/></td>
+                        </tr>
+                        <tr>
+                            <td>Présent règlement</td>
+                            <td><t t-if="inbound">Encaissé</t><t t-else="">Décaissé</t></td>
+                            <td style="text-align:right;"><span t-out="o.amount" t-options="money"/></td>
+                        </tr>
+                        <tr class="pt-mr-final">
+                            <td>Solde après le règlement</td>
+                            <td><t t-out="(balance['after_label'] or '').replace('Le partenaire', who)"/></td>
+                            <td style="text-align:right;"><span t-out="balance['after_amount']" t-options="money"/></td>
+                        </tr>
+                    </table>
+                </t>
+
+                <!-- 8. Signatures -->
+                <div class="pt-mr-section">Signatures</div>
+                <table class="pt-mr-sign">
+                    <tr>
+                        <td>
+                            <strong><t t-if="inbound">Encaissé par</t><t t-else="">Payé par</t></strong><br/>
+                            <t t-out="(o.create_uid or user).name"/>
+                            <div class="pt-mr-sign-box"/>
+                        </td>
+                        <td>
+                            <strong><t t-if="is_customer">Le client</t><t t-else="">Le fournisseur</t></strong><br/>
+                            <t t-out="o.partner_id.display_name"/>
+                            <div class="pt-mr-sign-box"/>
+                        </td>
+                    </tr>
+                </table>
+
+                <div class="pt-mr-small" style="margin-top:8px; text-align:center;">
+                    Imprimé par <t t-out="user.name"/> le <t t-out="context_timestamp(datetime.datetime.now()).strftime('%d/%m/%Y à %H:%M')"/>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- Le rapport « Reçu de paiement » utilise désormais ce gabarit. -->
+    <template id="report_payment_receipt_matrix" inherit_id="account.report_payment_receipt" priority="99">
+        <xpath expr="//t[@t-call='account.report_payment_receipt_document']" position="attributes">
+            <attribute name="t-call">primetech_pos_customer_cash_payment.report_payment_receipt_matrix_document</attribute>
+        </xpath>
+    </template>
+</odoo>

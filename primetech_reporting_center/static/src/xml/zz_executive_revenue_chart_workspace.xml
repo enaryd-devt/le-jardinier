@@ -12,6 +12,7 @@
                         <label class="pt-eb-filter-control">
                             <select class="pt-eb-filter-select" aria-label="Période des ventes globales" t-att-value="state.kpiFilters.revenue_period" t-on-change="(ev) => this.onKpiFilterChange('revenue_period', ev)">
                                 <option value="today">Aujourd'hui</option>
+                                <option value="yesterday">Hier</option>
                                 <option value="week">Cette semaine</option>
                                 <option value="month">Ce mois</option>
                                 <option value="year">Cette année</option>

@@ -288,7 +288,7 @@ class PrimetechAccountingDashboard(models.AbstractModel):
 
         unbalanced_entries = 0
         unposted_journals = Move.search_count([('state', '=', 'draft'), ('date', '>=', start_value), ('date', '<=', end_value)] + company_domain)
-        period_options = [{'value': value, 'label': label} for value, label in [('today', "Aujourd'hui"), ('week', 'Cette semaine'), ('month', 'Ce mois'), ('quarter', 'Ce trimestre'), ('year', 'Cette année')]]
+        period_options = [{'value': value, 'label': label} for value, label in [('today', "Aujourd'hui"), ('yesterday', 'Hier'), ('week', 'Cette semaine'), ('month', 'Ce mois'), ('quarter', 'Ce trimestre'), ('year', 'Cette année')]]
         comparison_options = [{'value': value, 'label': label} for value, label in [('previous_period', 'Période précédente'), ('previous_year', 'Même période N-1'), ('none', 'Sans comparaison')]]
         period_options.append({'value': 'custom', 'label': 'Période'})
         return {

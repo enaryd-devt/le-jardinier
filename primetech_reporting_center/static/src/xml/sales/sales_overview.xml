@@ -8,7 +8,7 @@
           <div class="pt-a2-title"><span class="pt-a2-title-icon"><i class="fa fa-shopping-cart"/></span><div><h1>Tableau de bord – Ventes</h1><p>Vue d’ensemble de l’activité commerciale et de la facturation client</p></div></div>
           <div class="pt-a2-filters">
             <label class="pt-a2-filter-label pt-a2-period-control">Période
-              <select t-model="state.period" t-on-change="onGlobalPeriodChange"><option value="today">Aujourd'hui</option><option value="week">Cette semaine</option><option value="month">Ce mois</option><option value="quarter">Ce trimestre</option><option value="year">Cette année</option><option value="custom">Période</option></select>
+              <select t-model="state.period" t-on-change="onGlobalPeriodChange"><option value="today">Aujourd'hui</option><option value="yesterday">Hier</option><option value="week">Cette semaine</option><option value="month">Ce mois</option><option value="quarter">Ce trimestre</option><option value="year">Cette année</option><option value="custom">Période</option></select>
             </label>
             <t t-if="state.period === 'custom'"><label class="pt-a2-filter-label">Du <input type="date" t-model="state.dateFrom" t-on-change="(ev) => this.onGlobalDateChange('dateFrom', ev)"/></label><label class="pt-a2-filter-label">Au <input type="date" t-model="state.dateTo" t-on-change="(ev) => this.onGlobalDateChange('dateTo', ev)"/></label></t>
           </div>

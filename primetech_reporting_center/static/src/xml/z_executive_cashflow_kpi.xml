@@ -16,6 +16,7 @@
                             <label class="pt-eb-filter-control">
                                 <select class="pt-eb-filter-select" t-att-aria-label="cashflowLabel('periodAria')" t-att-value="state.kpiFilters.cashflow_period" t-on-change="(ev) => this.onKpiFilterChange('cashflow_period', ev)">
                                     <option value="today"><t t-esc="cashflowLabel('today')"/></option>
+                                    <option value="yesterday"><t t-esc="cashflowLabel('yesterday')"/></option>
                                     <option value="week"><t t-esc="cashflowLabel('week')"/></option>
                                     <option value="month"><t t-esc="cashflowLabel('month')"/></option>
                                     <option value="year"><t t-esc="cashflowLabel('year')"/></option>

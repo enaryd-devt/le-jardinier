@@ -26,7 +26,9 @@ class HrPayrollDipe(models.TransientModel):
 
         wb = Workbook()
         ws = wb.active
-        ws.title = _('Dipe')
+        # Excel limits worksheet names to 31 characters; the full meaning is
+        # displayed in the report title and in the export wizard.
+        ws.title = _('DIPE')
 
         # ---------------- STYLES ----------------
         thin = Side(style='thin')
@@ -75,7 +77,11 @@ class HrPayrollDipe(models.TransientModel):
         # ---------------- TITLE ----------------
         ws.merge_cells(start_row=1, start_column=2,
                        end_row=1, end_column=2 + len(payslip_list))
-        cell = ws.cell(row=1, column=2, value="DIPE orick")
+        cell = ws.cell(
+            row=1,
+            column=2,
+            value="Déclaration Individuelle de la Paie et d'Effectif (DIPE)",
+        )
         apply_style(cell, style_bold14)
 
         # ---------------- HEADERS ----------------
@@ -173,12 +179,12 @@ class HrPayrollDipe(models.TransientModel):
         buffer.seek(0)
 
         self.data = base64.b64encode(buffer.read())
-        self.fname = _('Dipe ORICK %s.xlsx') % self.period_id.code
+        self.fname = _('DIPE %s.xlsx') % self.period_id.code
         self.state = 'get'
 
         view = self.env.ref('primetech_rh.hr_payroll_dipe_view_form')
         return {
-            'name': _('Exporter la DIPE'),
+            'name': _("Exporter la Déclaration Individuelle de la Paie et d'Effectif (DIPE)"),
             'type': 'ir.actions.act_window',
             'view_mode': 'form',
             'res_model': self._name,

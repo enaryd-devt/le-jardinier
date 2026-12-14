@@ -6,11 +6,12 @@
         <field name="inherit_id" ref="primetech_rh.hr_payslip_view_form"/>
         <field name="arch" type="xml">
             <field name="contract_id" position="after">
-                <field name="category_id" required="1" readonly="state != 'draft'"/>
-                <field name="echelon_id" required="1" readonly="state != 'draft'"/>
+                <field name="category_id" readonly="state != 'draft'"/>
+                <field name="echelon_id" readonly="state != 'draft'"/>
             </field>
             <field name="number" position="after">
                 <field name="period_id" readonly="1"/>
+                <field name="use_attendance_for_worked_days" readonly="state != 'draft'"/>
             </field>
             <xpath expr="//field[@name='dynamic_filtered_payslip_lines']/list/field[@name='amount']" position="replace">
                 <field name="base" readonly="1"/>

@@ -14,3 +14,10 @@ def post_init_hook(env):
     legacy_menu = env.ref('payroll.payroll_menu_root', raise_if_not_found=False)
     if legacy_menu:
         legacy_menu.write({'groups_id': [(6, 0, [env.ref('base.group_no_one').id])]})
+
+    # Contrats existants : le montant de base d'ancienneté dépend des grilles,
+    # chargées après le calcul initial de ce champ stocké.
+    contracts = env['hr.contract'].sudo().with_context(active_test=False).search([])
+    if contracts:
+        env.add_to_compute(contracts._fields['seniority_base_amount'], contracts)
+        contracts._recompute_recordset(['seniority_base_amount'])

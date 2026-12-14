@@ -27,6 +27,7 @@ export class ExecutiveBoard extends Component {
             subtitle: _t("Encaissements, décaissements, charges et comptes d'encaissement"),
             periodAria: _t("Période du suivi de trésorerie"),
             today: _t("Aujourd’hui"),
+            yesterday: _t("Hier"),
             week: _t("Cette semaine"),
             month: _t("Ce mois"),
             year: _t("Cette année"),

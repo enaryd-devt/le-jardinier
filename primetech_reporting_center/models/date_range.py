@@ -8,7 +8,7 @@ from odoo import fields
 class DashboardDateRange:
     """Build the current and comparison ranges used by dashboard services."""
 
-    PERIODS = {"today", "week", "month", "quarter", "year", "custom"}
+    PERIODS = {"today", "yesterday", "week", "month", "quarter", "year", "custom"}
 
     @classmethod
     def _to_date(cls, value):
@@ -39,6 +39,10 @@ class DashboardDateRange:
             if start > end:
                 start, end = end, start
             return period, start, end
+
+        if period == "yesterday":
+            yesterday = today - timedelta(days=1)
+            return period, yesterday, yesterday
 
         starts = {
             "today": today,

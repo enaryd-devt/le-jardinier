@@ -10,6 +10,7 @@
             </div>
             <div class="pt-period-switcher">
                 <button t-att-class="state.period === 'today' ? 'active' : ''" t-on-click="() => this.setPeriod('today')">Aujourd'hui</button>
+                <button t-att-class="state.period === 'yesterday' ? 'active' : ''" t-on-click="() => this.setPeriod('yesterday')">Hier</button>
                 <button t-att-class="state.period === 'week' ? 'active' : ''" t-on-click="() => this.setPeriod('week')">Semaine</button>
                 <button t-att-class="state.period === 'month' ? 'active' : ''" t-on-click="() => this.setPeriod('month')">Mois</button>
                 <button t-att-class="state.period === 'quarter' ? 'active' : ''" t-on-click="() => this.setPeriod('quarter')">Trimestre</button>

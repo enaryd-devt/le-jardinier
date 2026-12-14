@@ -29,6 +29,15 @@
                 <field name="company_id" groups="base.group_multi_company" />
                 <field name="currency_id" invisible="1" />
             </xpath>
+            <!-- Keep the monetary value and its period label separated.  The
+                 standard narrow wage field is too small for currencies whose
+                 symbol is rendered after the amount (for example CFA). -->
+            <xpath expr="//div[@name='wage']" position="attributes">
+                <attribute name="class" add="pt-contract-wage" separator=" " />
+            </xpath>
+            <xpath expr="//div[@name='wage']/field[@name='wage']" position="attributes">
+                <attribute name="class" add="pt-contract-wage-value" separator=" " />
+            </xpath>
         </field>
     </record>
 </odoo>

@@ -50,6 +50,9 @@ class PrimetechDashboard(models.AbstractModel):
         period = filters.get('period', 'month')
         if period == 'today':
             return today, today
+        if period == 'yesterday':
+            yesterday = today - timedelta(days=1)
+            return yesterday, yesterday
         if period == 'week':
             return today - timedelta(days=today.weekday()), today
         if period == 'year':
@@ -185,7 +188,7 @@ class PrimetechDashboard(models.AbstractModel):
         ]).mapped('amount_total'))
         stock_value = sum(product.qty_available * product.standard_price for product in self.env['product.product'].search([]))
         return {
-            'period_label': {'today': "Aujourd'hui", 'week': 'Cette semaine', 'month': 'Ce mois', 'quarter': 'Ce trimestre', 'year': 'Cette année', 'custom': 'Période sélectionnée'}.get(filters.get('period', 'month'), 'Ce mois'),
+            'period_label': {'today': "Aujourd'hui", 'yesterday': 'Hier', 'week': 'Cette semaine', 'month': 'Ce mois', 'quarter': 'Ce trimestre', 'year': 'Cette année', 'custom': 'Période sélectionnée'}.get(filters.get('period', 'month'), 'Ce mois'),
             'revenue_total': revenue_total,
             'invoice_revenue': invoice_revenue,
             'pos_revenue': pos_revenue,
@@ -321,6 +324,7 @@ class PrimetechDashboard(models.AbstractModel):
         start, end = self._get_period_bounds(period_filters)
         period_labels = {
             'today': _("Aujourd'hui"),
+            'yesterday': _('Hier'),
             'week': _('Cette semaine'),
             'month': _('Ce mois'),
             'quarter': _('Ce trimestre'),
@@ -1029,7 +1033,7 @@ class PrimetechDashboard(models.AbstractModel):
 
         cashflow_analysis = self._get_cashflow_analysis(open_model, filters)
         selected_period = filters.get('period', 'month')
-        period_labels = {'today': "Aujourd'hui", 'week': 'Cette semaine', 'month': 'Ce mois', 'quarter': 'Ce trimestre', 'year': 'Cette année', 'custom': 'Période sélectionnée'}
+        period_labels = {'today': "Aujourd'hui", 'yesterday': 'Hier', 'week': 'Cette semaine', 'month': 'Ce mois', 'quarter': 'Ce trimestre', 'year': 'Cette année', 'custom': 'Période sélectionnée'}
         period_label = period_labels.get(selected_period, 'Ce mois')
         store_period = self._period_filter_value(filters, 'store_period', selected_period)
         revenue_period = self._period_filter_value(filters, 'revenue_period', selected_period)
@@ -1968,7 +1972,7 @@ class PrimetechDashboard(models.AbstractModel):
                 'tone': tones[index % len(tones)],
                 'action': action,
             })
-        labels = {'today': "Aujourd'hui", 'week': 'Cette semaine', 'month': 'Ce mois', 'quarter': 'Ce trimestre', 'year': 'Cette année', 'custom': 'Période sélectionnée'}
+        labels = {'today': "Aujourd'hui", 'yesterday': 'Hier', 'week': 'Cette semaine', 'month': 'Ce mois', 'quarter': 'Ce trimestre', 'year': 'Cette année', 'custom': 'Période sélectionnée'}
         total_orders = sum(store['orders'] for store in stores)
         return {
             'stores': stores,
@@ -2021,7 +2025,7 @@ class PrimetechDashboard(models.AbstractModel):
                 if key in values:
                     values[key]['pos'] += order.amount_total or 0.0
         maximum = max((item['sale'] + item['pos'] for item in values.values()), default=0.0)
-        labels = {'today': "Aujourd'hui", 'week': 'Cette semaine', 'month': 'Ce mois', 'quarter': 'Ce trimestre', 'year': 'Cette année', 'custom': 'Période sélectionnée'}
+        labels = {'today': "Aujourd'hui", 'yesterday': 'Hier', 'week': 'Cette semaine', 'month': 'Ce mois', 'quarter': 'Ce trimestre', 'year': 'Cette année', 'custom': 'Période sélectionnée'}
         return {
             'revenue_period': period,
             'revenue_chart': {
@@ -2385,7 +2389,9 @@ class PrimetechDashboard(models.AbstractModel):
         period = filters.get('period', 'month')
         today = date.today()
         if period == 'today':
-            return [(field_name, '>=', today), (field_name, '<=', today)]
+            return [(field_name, '>=', today), (field_name, '<', today + timedelta(days=1))]
+        if period == 'yesterday':
+            return [(field_name, '>=', today - timedelta(days=1)), (field_name, '<', today)]
         if period == 'week':
             start = today - timedelta(days=today.weekday())
             return [(field_name, '>=', start)]

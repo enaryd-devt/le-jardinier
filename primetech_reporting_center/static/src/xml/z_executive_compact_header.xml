@@ -15,6 +15,7 @@
                     <label class="pt-a2-filter-label pt-a2-period-control">Période
                         <select class="pt-eb-filter-select" aria-label="Période d'analyse" t-att-value="state.period" t-on-change="onPeriodChange">
                             <option value="today">Aujourd'hui</option>
+                            <option value="yesterday">Hier</option>
                             <option value="week">Cette semaine</option>
                             <option value="month">Ce mois</option>
                             <option value="year">Cette année</option>
