@@ -165,47 +165,6 @@ class AccountPayment(models.Model):
             })
         return values
 
-    def _get_receipt_settled_documents(self):
-        """Return the documents settled by this payment for the printed receipt.
-
-        Amounts come from the reconciliation partials of the payment entry, so
-        that each line shows what this payment paid, not the whole invoice.
-        """
-        self.ensure_one()
-        if not self.move_id:
-            return []
-        documents = {}
-        counterpart_lines = self.move_id.line_ids.filtered(
-            lambda line: line.account_id.account_type in ("asset_receivable", "liability_payable")
-        )
-        for line in counterpart_lines:
-            partials = line.matched_debit_ids | line.matched_credit_ids
-            for partial in partials:
-                other = partial.debit_move_id if partial.credit_move_id == line else partial.credit_move_id
-                move = other.move_id
-                if move == self.move_id:
-                    continue
-                document = documents.setdefault(move.id, {
-                    "name": move.name or "",
-                    "ref": move.ref or "",
-                    "date": move.invoice_date or move.date,
-                    "total": abs(move.amount_total_signed) if move.is_invoice(include_receipts=True) else abs(other.balance),
-                    "residual": abs(move.amount_residual_signed) if move.is_invoice(include_receipts=True) else abs(other.amount_residual),
-                    "paid": 0.0,
-                })
-                document["paid"] += partial.amount
-        return sorted(documents.values(), key=lambda doc: (doc["date"] or fields.Date.today(), doc["name"]))
-
-    def _get_receipt_amount_in_words(self):
-        self.ensure_one()
-        try:
-            words = self.currency_id.with_context(lang="fr_FR").amount_to_text(self.amount)
-        except Exception:  # num2words absent ou langue non gérée : le reçu reste imprimable
-            return ""
-        if self.currency_id.name in ("XAF", "XOF") and words.endswith("Franc"):
-            words = words[:-len("Franc")] + "francs CFA"
-        return words
-
 
     # ------------------------------------------------------------------
     # Correction of a POS payment by a manager
