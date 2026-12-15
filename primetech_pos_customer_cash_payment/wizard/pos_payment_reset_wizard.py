@@ -139,14 +139,10 @@ class PosPaymentResetWizard(models.TransientModel):
             raise ValidationError(_("Cette nature de paiement ne correspond pas au compte et au sens choisis."))
         if self.amount <= 0:
             raise ValidationError(_("Le montant doit être supérieur à zéro."))
-        if self.session_closed:
-            rounding = payment.currency_id.rounding
-            if float_compare(self.amount, payment.amount, precision_rounding=rounding) or (
-                self.payment_type != payment.payment_type
-            ):
-                raise UserError(_(
-                    "La session %s est clôturée : les espèces ont été comptées. Le montant et le sens "
-                    "(entrée / sortie) ne peuvent plus changer.", self.session_id.name))
+        if self.session_closed and self.payment_type != payment.payment_type:
+            raise UserError(_(
+                "La session %s est clôturée : le sens (entrée / sortie) ne peut plus changer.",
+                self.session_id.name))
         if self.settlement_type == "opening_debt" and not self.opening_line_ids:
             raise ValidationError(_("Sélectionnez au moins une dette d'ouverture à régler."))
 

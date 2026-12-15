@@ -1,5 +1,5 @@
 from odoo import _, api, fields, models
-from odoo.tools import float_compare
+from odoo.tools import float_compare, float_is_zero
 from odoo.exceptions import UserError, ValidationError
 
 
@@ -420,6 +420,49 @@ class PosSession(models.Model):
             self._reconcile_pos_supplier_refund(payment)
         elif partner_type == "supplier" and settlement_type == "supplier_advance_refund":
             self._reconcile_pos_supplier_advance_refund(payment)
+
+    def _pos_update_closed_cash_line(self, payment, label):
+        """Apply a corrected amount to the cash line of a closed session.
+
+        The cash counted at closing does not change: the payment's cash line
+        takes the new amount, the expected cash of the session follows it, and
+        a cash difference line (profit / loss) offsets the gap so the cash
+        journal still matches the counted cash.
+        """
+        self.ensure_one()
+        statement_line = self.env["account.bank.statement.line"].search(
+            [("pos_customer_cash_payment_id", "=", payment.id)], limit=1)
+        if not statement_line:
+            return
+        rounding = payment.currency_id.rounding
+        new_amount = payment.amount if payment.payment_type == "inbound" else -payment.amount
+        delta = new_amount - statement_line.amount
+        if float_is_zero(delta, precision_rounding=rounding):
+            return
+        journal = self.cash_journal_id
+        difference_account = journal.profit_account_id if delta < 0 else journal.loss_account_id
+        if not difference_account:
+            raise UserError(_(
+                "Définissez les comptes de profit et de perte du journal %s : ils enregistrent l'écart "
+                "de caisse créé par la correction du montant.", journal.name))
+        old_amount = statement_line.amount
+        move = statement_line.move_id
+        move.button_draft()
+        statement_line.write({"amount": new_amount, "payment_ref": label})
+        move.action_post()
+        self.sudo().cash_real_transaction += delta
+        self.env["account.bank.statement.line"].create({
+            "pos_session_id": self.id,
+            "journal_id": journal.id,
+            "amount": -delta,
+            "date": statement_line.date,
+            "payment_ref": _("Écart de caisse - correction du paiement %s", payment.name),
+            "counterpart_account_id": difference_account.id,
+        })
+        self.message_post(body=_(
+            "Paiement %(payment)s corrigé après clôture : mouvement de caisse %(old)s → %(new)s, "
+            "écart de caisse de %(diff)s enregistré (espèces comptées inchangées).",
+            payment=payment.name, old=old_amount, new=new_amount, diff=-delta))
 
     def _pos_link_cash_statement_line(self, payment, label):
         """Record the cash movement of a POS partner payment in the session.

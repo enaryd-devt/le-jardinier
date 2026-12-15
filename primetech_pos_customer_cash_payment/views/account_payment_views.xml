@@ -57,8 +57,6 @@
                     <strong>Paiement POS en cours de correction.</strong>
                     Corrigez-le puis cliquez sur « Confirmer » : ses rapprochements et le mouvement de caisse de la
                     session seront refaits.
-                    <span invisible="not pos_reset_locked_amount"> Session clôturée : le montant doit rester
-                        <field name="pos_reset_locked_amount" widget="monetary" class="d-inline fw-bold"/>.</span>
                     <div class="mt-1">Motif : <field name="pos_reset_reason" class="d-inline"/></div>
                 </div>
             </xpath>

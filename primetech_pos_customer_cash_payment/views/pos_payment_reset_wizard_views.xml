@@ -14,8 +14,9 @@
                     nouveaux rapprochements et son mouvement de caisse.
                 </div>
                 <div class="alert alert-warning mb-3" role="status" invisible="not session_closed">
-                    Session de caisse clôturée : les espèces ont été comptées. Le montant et le sens
-                    (entrée / sortie) restent inchangés ; le compte, le partenaire et la nature peuvent être corrigés.
+                    Session de caisse clôturée : le sens (entrée / sortie) reste inchangé ; le montant, le compte,
+                    le partenaire et la nature peuvent être corrigés. Le mouvement de caisse de la session prend
+                    le nouveau montant et la différence avec les espèces comptées est enregistrée en écart de caisse.
                 </div>
                 <group>
                     <group string="Paiement actuel">
@@ -35,7 +36,7 @@
                                invisible="partner_type != 'supplier' or payment_type != 'outbound'"/>
                         <field name="settlement_supplier_in" widget="radio" string="Nature"
                                invisible="partner_type != 'supplier' or payment_type != 'inbound'"/>
-                        <field name="amount" readonly="session_closed"/>
+                        <field name="amount"/>
                         <field name="memo"/>
                     </group>
                 </group>

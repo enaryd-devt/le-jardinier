@@ -2,7 +2,6 @@ from markupsafe import Markup
 
 from odoo import _, fields, models
 from odoo.exceptions import UserError
-from odoo.tools import float_compare
 
 
 class AccountPayment(models.Model):
@@ -178,7 +177,8 @@ class AccountPayment(models.Model):
     pos_reset_date = fields.Datetime(string="Remis en brouillon le", copy=False, readonly=True)
     pos_reset_locked_amount = fields.Monetary(
         string="Montant imposé", currency_field="currency_id", copy=False, readonly=True,
-        help="Session déjà clôturée : les espèces ont été comptées, le montant ne peut plus changer.")
+        help="Ancien verrou des sessions clôturées, conservé pour compatibilité : le montant est désormais "
+             "corrigeable et l'écart avec les espèces comptées est enregistré en écart de caisse.")
     pos_reset_count = fields.Integer(string="Corrections", copy=False, readonly=True)
     pos_can_reset = fields.Boolean(compute="_compute_pos_can_reset")
 
@@ -236,13 +236,11 @@ class AccountPayment(models.Model):
             # Unposting the payment also removes its reconciliations (invoices,
             # loans, deposits, opening debts and the cash suspense line).
             payment.with_context(pos_payment_reset=True).action_draft()
-            locked_amount = 0.0
-            if session and session.state != "closed":
+            session_closed = not session or session.state == "closed"
+            if not session_closed:
                 # Open session: the cash line is recreated with the corrected
                 # amount when the payment is posted again.
                 statement_lines.unlink()
-            else:
-                locked_amount = payment.amount
             settlement = payment.pos_settlement_type
             if settlement == "deposit" and payment.pos_credit_invoice_ids:
                 # The remainder of an invoice settlement had become a deposit.
@@ -252,7 +250,7 @@ class AccountPayment(models.Model):
                 "pos_reset_reason": reason,
                 "pos_reset_user_id": self.env.uid,
                 "pos_reset_date": fields.Datetime.now(),
-                "pos_reset_locked_amount": locked_amount,
+                "pos_reset_locked_amount": 0.0,
                 "pos_reset_count": payment.pos_reset_count + 1,
                 "pos_settlement_type": settlement,
                 "pos_credit_invoice_ids": [(5, 0, 0)],
@@ -263,8 +261,8 @@ class AccountPayment(models.Model):
             if settlement != "opening_debt":
                 values["pos_opening_debt_line_ids"] = [(5, 0, 0)]
             payment.write(values)
-            note = (_("Session clôturée : le montant ne peut pas changer, seuls le partenaire et le libellé "
-                      "sont corrigeables.") if locked_amount
+            note = (_("Session clôturée : le mouvement de caisse prendra le montant corrigé et un écart de "
+                      "caisse compensera la différence avec les espèces comptées.") if session_closed
                     else _("Le mouvement de caisse de la session sera recréé à la revalidation."))
             payment.message_post(body=Markup("<b>%s</b><br/>%s : %s<br/>%s : %s<br/>%s") % (
                 _("Paiement POS remis en brouillon pour correction"),
@@ -274,14 +272,13 @@ class AccountPayment(models.Model):
     def action_post(self):
         pending = self.filtered("pos_reset_pending")
         for payment in pending:
-            if payment.pos_reset_locked_amount and float_compare(
-                payment.amount, payment.pos_reset_locked_amount, precision_rounding=payment.currency_id.rounding
-            ):
+            statement_line = payment._pos_statement_lines()[:1]
+            if statement_line and (statement_line.amount > 0) != (payment.payment_type == "inbound"):
                 raise UserError(_(
-                    "La session %(session)s est clôturée : le montant du paiement %(payment)s doit rester "
-                    "%(amount)s (espèces déjà comptées).",
+                    "La session %(session)s est clôturée : le paiement %(payment)s doit rester une "
+                    "%(direction)s de caisse.",
                     session=payment.pos_session_id.name, payment=payment.name,
-                    amount=payment.pos_reset_locked_amount,
+                    direction=_("entrée") if statement_line.amount > 0 else _("sortie"),
                 ))
             session = payment.pos_session_id
             if session and payment.journal_id != session.cash_journal_id:
@@ -296,6 +293,8 @@ class AccountPayment(models.Model):
                 session._pos_apply_payment_settlement(payment, payment.pos_opening_debt_line_ids.ids)
                 label = " - ".join(part for part in (session.name, payment.name, payment.memo) if part)
                 session._set_payment_label(payment, label)
+                if session.state == "closed":
+                    session._pos_update_closed_cash_line(payment, label)
                 session._pos_link_cash_statement_line(payment, label)
                 after, after_direction = session._pos_partner_global_balance(payment.partner_id)
                 payment.write({
