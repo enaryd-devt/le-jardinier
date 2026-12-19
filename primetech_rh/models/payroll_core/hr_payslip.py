@@ -733,15 +733,12 @@ class HrPayslip(models.Model):
             return res
         # We check if contract_id is present, if not we fill with the
         # first contract of the employee. If not contract present, we return.
-        if not self.env.context.get("contract"):
-            contract_ids = employee.contract_id.ids
+        if self.env.context.get("contract") and contract_id:
+            contract_ids = [contract_id]
         else:
-            if contract_id:
-                contract_ids = [contract_id]
-            else:
-                contract_ids = employee._get_contracts(
-                    date_from=date_from, date_to=date_to
-                ).ids
+            contract_ids = self._find_employee_contract(
+                employee, date_from, date_to
+            ).ids
         if not contract_ids:
             return res
         contract = self.env["hr.contract"].browse(contract_ids[0])
@@ -778,6 +775,37 @@ class HrPayslip(models.Model):
                 localdict["categories"].dict.get(category.code, 0) + amount
             )
         return localdict
+
+    @api.model
+    def _find_employee_contract(self, employee, date_from=False, date_to=False):
+        """Contrat à reprendre sur le bulletin : en cours sur la période d'abord,
+        sinon un contrat non annulé couvrant la période (nouveau, expiré),
+        sinon le contrat actuel de l'employé, sinon son dernier contrat."""
+        Contract = self.env["hr.contract"]
+        if not employee:
+            return Contract
+        date_from = date_from or fields.Date.context_today(self)
+        date_to = date_to or date_from
+        contract = employee._get_contracts(date_from=date_from, date_to=date_to)[:1]
+        if contract:
+            return contract
+        domain = [("employee_id", "=", employee.id), ("state", "!=", "cancel")]
+        contract = Contract.search(
+            domain
+            + [
+                ("date_start", "<=", date_to),
+                "|",
+                ("date_end", "=", False),
+                ("date_end", ">=", date_from),
+            ],
+            order="date_start desc",
+            limit=1,
+        )
+        if contract:
+            return contract
+        if employee.contract_id and employee.contract_id.state != "cancel":
+            return employee.contract_id
+        return Contract.search(domain, order="date_start desc", limit=1)
 
     def _get_employee_contracts(self):
         contracts = self.env["hr.contract"]
@@ -827,17 +855,24 @@ class HrPayslip(models.Model):
                 or (not payslip.date_to)
             ):
                 continue
-            # Assign contract_id automatically when the user don't selected one.
-            if not payslip.env.context.get("contract") or not payslip.contract_id:
-                contract_ids = payslip._get_employee_contracts().ids
-                if not contract_ids:
+            # Assign contract_id automatically when the user don't selected one
+            # (or when the selected one belongs to another employee).
+            if (
+                not payslip.env.context.get("contract")
+                or not payslip.contract_id
+                or payslip.contract_id.employee_id != payslip.employee_id
+            ):
+                contract = payslip._find_employee_contract(
+                    payslip.employee_id, payslip.date_from, payslip.date_to
+                )
+                payslip.contract_id = contract
+                if not contract:
                     continue
-                payslip.contract_id = payslip.env["hr.contract"].browse(contract_ids[0])
-            # Assign struct_id automatically when the user don't selected one.
-            if not payslip.struct_id and not payslip.env.context.get("struct_id"):
-                if not payslip.contract_id.struct_id:
-                    continue
+            # Assign struct_id from the contract when it has one.
+            if payslip.contract_id.struct_id:
                 payslip.struct_id = payslip.contract_id.struct_id
+            elif not payslip.struct_id and not payslip.env.context.get("struct_id"):
+                continue
             # Compute payslip name
             payslip._compute_name()
             # Call worked_days_lines computation when employee is changed.

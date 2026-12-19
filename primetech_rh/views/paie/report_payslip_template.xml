@@ -53,7 +53,13 @@
                             margin-left: auto;
                             margin-right: auto;
                         }
+                        /* Sauts de page : en-tête de tableau répété, lignes
+                           et blocs jamais coupés en deux. */
+                        .pt-keep { page-break-inside: avoid; }
+                        .pt-lines thead { display: table-header-group; }
+                        .pt-lines tr, .pt-keep tr, .pt-lines td { page-break-inside: avoid; }
                     </style>
+                <div class="pt-keep">
                 <table width="100%">
                     <tr>
                         <td width="20%"></td>
@@ -209,7 +215,9 @@
                         </td>
                     </tr>
                 </table>
-                <table width="100%">
+                </div>
+                <table width="100%" class="pt-lines">
+                    <thead>
                     <tr class="text-center bold">
                         <td width="5%" rowspan="2" class="border-lb">N°</td>
                         <td width="24%" rowspan="2" class="border-lb">Designation</td>
@@ -226,6 +234,8 @@
                         <td width="8%" class="border-lb">Deduction(+)</td>
                         <td width="8%" class="border-lb">Deduction(-)</td>
                     </tr>
+                    </thead>
+                    <tbody>
                     <t t-set="base" t-value="o.line_ids.filtered(lambda line: line.code == 'BASE')[:1]"/>
                     <t t-set="worktime" t-value="sum([l.number_of_days for l in o.worked_days_line_ids.filtered(lambda line: line.code in ('WORK100'))])"/>
                     <t t-set="saltax" t-value="sum(o.line_ids.filtered(lambda line: line.code == 'SALTAX').mapped('total'))"/>
@@ -369,7 +379,9 @@
                         <td class="border-rl"/>
                         <td class="border-rl"/>
                     </tr>
+                    </tbody>
                 </table>
+                <div class="pt-keep">
                 <table width="100%">
                     <tr class="text-center bold">
                         <td class="border-lb" width="6%">Cumuls</td>
@@ -395,6 +407,7 @@
                     </tr>
                 </table>
                 <p style="font-size: 12px;">Pour vous aider à faire valoir vos droits, conservez ce bulletin de paie sans limitation de durée.</p>
+                </div>
             </div>
         </t>
     </t>

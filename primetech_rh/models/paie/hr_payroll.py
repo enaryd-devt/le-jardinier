@@ -103,10 +103,9 @@ class HrPayslip(models.Model):
         for payslip in self:
             contract = payslip.contract_id
             if not contract and payslip.employee_id:
-                contract = payslip.employee_id._get_contracts(
-                    date_from=payslip.date_from,
-                    date_to=payslip.date_to,
-                )[:1]
+                contract = payslip._find_employee_contract(
+                    payslip.employee_id, payslip.date_from, payslip.date_to
+                )
             payslip.struct_id = contract.struct_id if contract else False
 
     @api.depends(
