@@ -1,0 +1,4 @@
+<odoo>
+    <!-- Conversion des anciens envois automatiques en règles d'automatisation (sans effet s'il n'y en a pas) -->
+    <function model="primetech.whatsapp.automation" name="_migrate_to_rules"/>
+</odoo>

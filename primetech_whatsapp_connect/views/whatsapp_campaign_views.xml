@@ -1,0 +1,278 @@
+<odoo>
+    <record id="primetech_whatsapp_campaign_view_list" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.campaign.list</field>
+        <field name="model">primetech.whatsapp.campaign</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'cancel'" decoration-info="state in ('scheduled', 'running')">
+                <field name="name"/>
+                <field name="account_id"/>
+                <field name="recipient_count"/>
+                <field name="scheduled_at"/>
+                <field name="planned_end_at"/>
+                <field name="progress" widget="progressbar"/>
+                <field name="delivered_count" optional="show"/>
+                <field name="read_count" optional="show"/>
+                <field name="failed_count" optional="show"/>
+                <field name="state" widget="badge" decoration-success="state == 'done'" decoration-info="state in ('scheduled', 'running')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_campaign_view_form" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.campaign.form</field>
+        <field name="model">primetech.whatsapp.campaign</field>
+        <field name="arch" type="xml">
+            <form string="Envoi en masse WhatsApp">
+                <header>
+                    <button name="action_queue" type="object" string="Planifier les envois" class="btn-primary" invisible="state not in ('draft', 'cancel')"/>
+                    <button name="action_cancel" type="object" string="Annuler les envois restants" invisible="state not in ('scheduled', 'running')" confirm="Les messages non encore envoyés seront supprimés. Continuer ?"/>
+                    <button name="action_reset_draft" type="object" string="Remettre en brouillon" invisible="state != 'cancel'"/>
+                    <button name="action_import_contacts" type="object" string="Importer des contacts (Excel)" invisible="state not in ('draft', 'cancel')"/>
+                    <button name="action_view_report" type="object" string="Suivi détaillé" invisible="state == 'draft'"/>
+                    <button name="action_report_pdf" type="object" string="Rapport PDF" invisible="state == 'draft'"/>
+                    <button name="action_report_xlsx" type="object" string="Rapport Excel" invisible="state == 'draft'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,scheduled,running,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><label for="name" string="Nom de l'envoi"/><h1><field name="name" placeholder="ex. Promotion de novembre"/></h1></div>
+                    <group>
+                        <group string="Envoi">
+                            <field name="account_id" readonly="state not in ('draft', 'cancel')"/>
+                            <field name="scheduled_at" readonly="state not in ('draft', 'cancel')"/>
+                            <label for="interval_min" string="Intervalle entre deux contacts"/>
+                            <div class="o_row">
+                                <field name="interval_min" class="oe_inline" readonly="state not in ('draft', 'cancel')"/> à
+                                <field name="interval_max" class="oe_inline" readonly="state not in ('draft', 'cancel')"/> secondes (tiré au hasard)
+                            </div>
+                            <field name="attachment_ids" widget="many2many_binary" string="Pièce jointe" readonly="state not in ('draft', 'cancel')"/>
+                            <field name="attachment_id" invisible="not attachment_id" readonly="state not in ('draft', 'cancel')"/>
+                        </group>
+                        <group string="Suivi" invisible="state == 'draft'">
+                            <field name="recipient_count"/>
+                            <field name="pending_count"/>
+                            <field name="sent_count"/>
+                            <field name="not_delivered_count"/>
+                            <field name="delivered_count"/>
+                            <field name="read_count"/>
+                            <field name="failed_count" decoration-danger="failed_count &gt; 0"/>
+                            <field name="progress" widget="progressbar"/>
+                            <field name="planned_end_at"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Message" name="message">
+                            <group>
+                                <field name="body" widget="text" placeholder="{Bonjour|Salut} {prenom}, découvrez nos offres du mois…" readonly="state not in ('draft', 'cancel')"/>
+                                <field name="variation_text" widget="text" placeholder="Bonne journée à vous !&#10;Au plaisir de vous servir.&#10;À très bientôt." readonly="state not in ('draft', 'cancel')"/>
+                                <field name="preview" widget="text" readonly="1"/>
+                            </group>
+                            <div class="text-muted small">
+                                Variables : <code>{nom}</code>, <code>{prenom}</code>, <code>{societe}</code>, <code>{variation}</code>.
+                                Alternatives au hasard : <code>{Bonjour|Salut|Hello}</code>.
+                                Chaque destinataire reçoit ainsi un message différent, ce qui limite le risque de blocage par WhatsApp.
+                            </div>
+                        </page>
+                        <page string="Destinataires" name="recipients">
+                            <field name="partner_ids" readonly="state not in ('draft', 'cancel')">
+                                <list><field name="name"/><field name="phone"/><field name="email"/></list>
+                            </field>
+                        </page>
+                        <page string="Planning et suivi" name="lines" invisible="state == 'draft'">
+                            <field name="line_ids" readonly="1">
+                                <list decoration-danger="state == 'failed'" decoration-success="state in ('sent', 'delivered', 'read')">
+                                    <field name="partner_id"/>
+                                    <field name="scheduled_at"/>
+                                    <field name="body"/>
+                                    <field name="state" widget="badge"/>
+                                    <field name="error_message" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_campaign_action" model="ir.actions.act_window">
+        <field name="name">Envois en masse</field>
+        <field name="res_model">primetech.whatsapp.campaign</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Import de contacts -->
+    <record id="primetech_whatsapp_contact_import_view_form" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.contact.import.form</field>
+        <field name="model">primetech.whatsapp.contact.import</field>
+        <field name="arch" type="xml">
+            <form string="Importer des contacts">
+                <div class="alert alert-info" role="status">
+                    <p class="mb-2"><strong>Format attendu</strong> : un fichier Excel (.xlsx) ou CSV avec les colonnes
+                        <strong>Nom</strong>, <strong>Téléphone</strong> (obligatoire), <strong>Société</strong>, <strong>Email</strong>.</p>
+                    <p class="mb-0">Sans indicatif, +237 est ajouté. Les contacts existants (même numéro) sont réutilisés, les autres sont créés.
+                        <button name="action_download_template" type="object" string="Télécharger le modèle Excel" class="btn-link p-0 align-baseline"/></p>
+                </div>
+                <group>
+                    <field name="file" filename="filename"/>
+                    <field name="filename" invisible="1"/>
+                    <field name="campaign_id" invisible="1"/>
+                </group>
+                <footer>
+                    <button name="action_import" type="object" string="Importer" class="btn-primary"/>
+                    <button string="Annuler" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- Messages planifiés -->
+    <record id="primetech_whatsapp_message_view_list" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.message.list</field>
+        <field name="model">primetech.whatsapp.message</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-danger="state == 'failed'">
+                <field name="scheduled_at"/>
+                <field name="conversation_id"/>
+                <field name="body"/>
+                <field name="campaign_id" optional="show"/>
+                <field name="automation_rule_id" optional="show"/>
+                <field name="user_id" optional="hide"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_scheduled_action" model="ir.actions.act_window">
+        <field name="name">Messages planifiés</field>
+        <field name="res_model">primetech.whatsapp.message</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="primetech_whatsapp_message_view_list"/>
+        <field name="domain">[('state', '=', 'scheduled')]</field>
+    </record>
+
+    <!-- Rapport de suivi des envois -->
+    <record id="primetech_whatsapp_report_view_list" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.message.report.list</field>
+        <field name="model">primetech.whatsapp.message</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" decoration-danger="state == 'failed'" decoration-info="state == 'read'" decoration-muted="state in ('scheduled', 'draft')">
+                <field name="scheduled_at" string="Prévu le"/>
+                <field name="date" string="Envoyé le"/>
+                <field name="conversation_id" string="Destinataire"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="body"/>
+                <field name="send_origin"/>
+                <field name="campaign_id" optional="show"/>
+                <field name="automation_rule_id" optional="hide"/>
+                <field name="user_id" optional="hide"/>
+                <field name="state" widget="badge" decoration-success="state in ('delivered', 'read')" decoration-danger="state == 'failed'" decoration-warning="state == 'sent'"/>
+                <field name="error_message" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_report_view_pivot" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.message.report.pivot</field>
+        <field name="model">primetech.whatsapp.message</field>
+        <field name="arch" type="xml">
+            <pivot string="Suivi des envois WhatsApp">
+                <field name="send_origin" type="row"/>
+                <field name="state" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_report_view_graph" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.message.report.graph</field>
+        <field name="model">primetech.whatsapp.message</field>
+        <field name="arch" type="xml">
+            <graph string="Suivi des envois WhatsApp" type="bar" stacked="1">
+                <field name="date" interval="day"/>
+                <field name="state"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_report_view_search" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.message.report.search</field>
+        <field name="model">primetech.whatsapp.message</field>
+        <field name="arch" type="xml">
+            <search string="Suivi des envois">
+                <field name="conversation_id" string="Destinataire"/>
+                <field name="campaign_id"/>
+                <field name="automation_rule_id"/>
+                <field name="body"/>
+                <filter name="scheduled" string="Planifiés (à venir)" domain="[('state', '=', 'scheduled')]"/>
+                <filter name="not_delivered" string="Envoyés, pas encore reçus" domain="[('state', '=', 'sent')]"/>
+                <filter name="delivered" string="Reçus" domain="[('state', 'in', ('delivered', 'read'))]"/>
+                <filter name="read" string="Lus" domain="[('state', '=', 'read')]"/>
+                <filter name="failed" string="Non envoyés (échec)" domain="[('state', '=', 'failed')]"/>
+                <separator/>
+                <filter name="origin_campaign" string="Envois en masse" domain="[('send_origin', '=', 'campaign')]"/>
+                <filter name="origin_scheduled" string="Envois planifiés" domain="[('send_origin', '=', 'scheduled')]"/>
+                <filter name="origin_automation" string="Envois automatiques" domain="[('send_origin', '=', 'automation')]"/>
+                <filter name="origin_manual" string="Envois directs depuis Odoo" domain="[('send_origin', '=', 'manual')]"/>
+                <separator/>
+                <filter name="filter_date" string="Date d'envoi" date="date"/>
+                <group>
+                    <filter name="group_state" string="État" context="{'group_by': 'state'}"/>
+                    <filter name="group_origin" string="Origine" context="{'group_by': 'send_origin'}"/>
+                    <filter name="group_campaign" string="Envoi en masse" context="{'group_by': 'campaign_id'}"/>
+                    <filter name="group_user" string="Envoyé par" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_day" string="Jour" context="{'group_by': 'date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_report_action" model="ir.actions.act_window">
+        <field name="name">Suivi des envois</field>
+        <field name="res_model">primetech.whatsapp.message</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="domain">[('direction', '=', 'outgoing'), ('send_origin', 'in', ('campaign', 'scheduled', 'automation', 'manual'))]</field>
+        <field name="context">{'search_default_origin_campaign': 1, 'search_default_origin_scheduled': 1, 'search_default_group_state': 1}</field>
+        <field name="search_view_id" ref="primetech_whatsapp_report_view_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('primetech_whatsapp_report_view_list')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('primetech_whatsapp_report_view_pivot')}),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('primetech_whatsapp_report_view_graph')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun envoi pour ces filtres</p>
+            <p>Suivez ici les envois planifiés, en masse et automatiques : reçus, lus, pas encore reçus ou en échec.</p>
+        </field>
+    </record>
+
+    <!-- Envoi rapide depuis un document -->
+    <record id="primetech_whatsapp_composer_view_form" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.composer.form</field>
+        <field name="model">primetech.whatsapp.composer</field>
+        <field name="arch" type="xml">
+            <form string="Envoyer un message WhatsApp">
+                <group>
+                    <group>
+                        <field name="partner_id"/>
+                        <field name="phone" placeholder="ex. 237699410678"/>
+                    </group>
+                    <group>
+                        <field name="account_id" options="{'no_create': True}"/>
+                        <field name="scheduled_at"/>
+                    </group>
+                </group>
+                <field name="body" widget="text" placeholder="Votre message…"/>
+                <group>
+                    <field name="report_id" invisible="1"/>
+                    <field name="attach_document" invisible="not report_id"/>
+                </group>
+                <field name="res_model" invisible="1"/>
+                <field name="res_id" invisible="1"/>
+                <footer>
+                    <button name="action_send" type="object" string="Envoyer" class="btn-primary" invisible="scheduled_at"/>
+                    <button name="action_send" type="object" string="Planifier" class="btn-primary" invisible="not scheduled_at"/>
+                    <button string="Annuler" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

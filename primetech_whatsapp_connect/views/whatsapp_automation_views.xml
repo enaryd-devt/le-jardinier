@@ -1,0 +1,103 @@
+<odoo>
+    <!-- Action « Envoyer un message WhatsApp » dans les règles d'automatisation -->
+    <record id="ir_actions_server_view_form_whatsapp" model="ir.ui.view">
+        <field name="name">ir.actions.server.form.whatsapp</field>
+        <field name="model">ir.actions.server</field>
+        <field name="inherit_id" ref="base.view_server_action_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='action_wrapper']" position="after">
+                <group invisible="state != 'primetech_whatsapp'">
+                    <group>
+                        <field name="wa_account_id" placeholder="Compte d'envoi de la société du document" options="{'no_create': True}"/>
+                        <field name="wa_partner_field_id" placeholder="Client / Contact du document" options="{'no_create': True}"/>
+                        <field name="wa_report_id" placeholder="Aucun PDF" options="{'no_create': True}"/>
+                        <field name="wa_delay_minutes"/>
+                    </group>
+                    <group>
+                        <field name="wa_body" widget="text" nolabel="1" colspan="2" required="state == 'primetech_whatsapp'"
+                               placeholder="Bonjour {partenaire}, votre document {document} d'un montant de {montant} est disponible : {lien}"/>
+                    </group>
+                    <div class="alert alert-info mb-0" role="status" colspan="2">
+                        <strong>Variables du message :</strong>
+                        <code>{partenaire}</code> nom du destinataire,
+                        <code>{document}</code> référence du document,
+                        <code>{montant}</code> montant total,
+                        <code>{date}</code> date du document,
+                        <code>{societe}</code> votre société,
+                        <code>{lien}</code> lien du portail client (devis, facture…),
+                        <code>{utilisateur}</code> utilisateur connecté,
+                        <code>{champ.nom_du_champ}</code> n'importe quel champ du document (ex. <code>{champ.client_order_ref}</code>, <code>{champ.user_id.name}</code>).
+                        Le message part au numéro mobile (ou téléphone) du destinataire ; sans indicatif, +237 est ajouté.
+                    </div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Liste des envois automatiques = règles d'automatisation contenant une action WhatsApp -->
+    <record id="primetech_whatsapp_rule_view_list" model="ir.ui.view">
+        <field name="name">base.automation.list.whatsapp</field>
+        <field name="model">base.automation</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="model_id"/>
+                <field name="trigger"/>
+                <field name="last_run" optional="show"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_rule_action" model="ir.actions.act_window">
+        <field name="name">Envois automatiques</field>
+        <field name="res_model">base.automation</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('action_server_ids.state', '=', 'primetech_whatsapp')]</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('primetech_whatsapp_rule_view_list')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun envoi automatique WhatsApp</p>
+            <p>Utilisez <strong>WhatsApp &gt; Envois &gt; Nouvel envoi automatique (assistant)</strong> pour partir d'un modèle prêt à l'emploi
+               (devis, commande, facture, relance, paiement, livraison…), puis ajustez le déclencheur et le message.</p>
+        </field>
+    </record>
+
+    <!-- Assistant -->
+    <record id="primetech_whatsapp_automation_wizard_view_form" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.automation.wizard.form</field>
+        <field name="model">primetech.whatsapp.automation.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Nouvel envoi automatique WhatsApp">
+                <div class="alert alert-info" role="status">
+                    <p class="mb-2"><strong>Comment ça marche ?</strong></p>
+                    <ol class="mb-0">
+                        <li><strong>Choisissez un modèle de départ</strong> ci-dessous (ou « Personnalisé » pour n'importe quel document).</li>
+                        <li>L'assistant crée la <strong>règle d'automatisation</strong> pré-remplie : déclencheur, conditions et message WhatsApp.</li>
+                        <li>Dans la règle, ajustez le <strong>déclencheur</strong> : à la création, quand l'état ou l'étape change, quand un champ est modifié,
+                            X jours avant/après une date (échéance, rendez-vous…), à l'archivage, à la réception d'un message, etc.</li>
+                        <li>Ouvrez l'action <strong>« Envoyer un message WhatsApp »</strong> (onglet Actions) pour modifier le texte, le destinataire, le PDF joint ou le délai.</li>
+                        <li>Le message passe par la file d'envoi : vous le retrouvez dans <strong>Rapports &gt; Suivi des envois</strong>.</li>
+                    </ol>
+                </div>
+                <group>
+                    <field name="preset" widget="radio"/>
+                    <field name="preset_help" string=" " readonly="1" class="text-muted"/>
+                    <field name="model_id" invisible="preset != 'custom'" required="preset == 'custom'" options="{'no_create': True}"/>
+                    <field name="account_id" options="{'no_create': True}"/>
+                </group>
+                <footer>
+                    <button name="action_create" type="object" string="Créer la règle" class="btn-primary"/>
+                    <button string="Annuler" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_automation_wizard_action" model="ir.actions.act_window">
+        <field name="name">Nouvel envoi automatique WhatsApp</field>
+        <field name="res_model">primetech.whatsapp.automation.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

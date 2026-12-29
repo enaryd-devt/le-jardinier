@@ -1,0 +1,70 @@
+<odoo>
+    <!-- Page complète (menu WhatsApp > Installation du connecteur) : journal en direct. -->
+    <record id="primetech_whatsapp_setup_action" model="ir.actions.client">
+        <field name="name">Installation de WhatsApp Connect</field>
+        <field name="tag">primetech_whatsapp_setup</field>
+    </record>
+
+    <!-- Fenêtre ouverte par-dessus la liste des Applications juste après l'activation. -->
+    <record id="primetech_whatsapp_setup_wizard_view_form" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.setup.wizard.form</field>
+        <field name="model">primetech.whatsapp.setup.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Installation de WhatsApp Connect">
+                <field name="ready" invisible="1"/>
+                <field name="auto_install" invisible="1"/>
+                <field name="needs_password" invisible="1"/>
+                <field name="install_running" invisible="1"/>
+                <p class="text-muted">WhatsApp Connect a besoin d'un connecteur WhatsApp Web (programme Node.js) qui tourne en
+                    service sur ce serveur. Voici ce qui est vérifié ; ce qui manque est installé par le bouton « Installer le connecteur ».</p>
+                <div class="alert alert-success" role="status" invisible="not ready">Tout est prêt : connectez maintenant un numéro WhatsApp.</div>
+                <field name="checks_html" nolabel="1" readonly="1"/>
+                <group string="1. Paramètres du connecteur" invisible="install_running">
+                    <field name="bridge_dir" required="1"/>
+                    <field name="bridge_service" required="1"/>
+                    <field name="web_bridge_url" required="1"/>
+                </group>
+                <group string="2. Droits administrateur du serveur" invisible="not auto_install or not needs_password or install_running">
+                    <field name="admin_login" placeholder="ex. ubuntu, debian, administrator"/>
+                    <field name="admin_password" password="True"/>
+                    <field name="odoo_user" string="Utilisateur d'Odoo" readonly="1"/>
+                    <div colspan="2" class="text-muted small">
+                        Nécessaires pour installer Node.js, le connecteur et son service (sudo). Le mot de passe sert une seule fois :
+                        il n'est ni enregistré ni écrit dans le journal. Compte vide = l'utilisateur d'Odoo, s'il a le droit sudo.
+                    </div>
+                </group>
+                <div class="alert alert-warning" role="status" invisible="auto_install">
+                    <field name="auto_install_reason" readonly="1"/>
+                    <div class="mt-2">Commande à lancer sur le serveur, puis cliquez sur « Revérifier » :</div>
+                    <field name="manual_command" widget="CopyClipboardChar" readonly="1" class="text-break d-block"/>
+                </div>
+                <field name="install_message" nolabel="1" readonly="1" invisible="not install_message"/>
+                <field name="install_log" nolabel="1" readonly="1" invisible="not install_log" class="font-monospace small"/>
+                <footer>
+                    <button name="action_install" type="object" string="Installer le connecteur" class="btn-primary"
+                            context="{'primetech_password': admin_password}" invisible="not auto_install or install_running or ready"/>
+                    <button name="action_open_accounts" type="object" string="Connecter un numéro WhatsApp" class="btn-primary" invisible="not ready"/>
+                    <button name="action_refresh" type="object" string="Actualiser" class="btn-secondary" invisible="not install_running"/>
+                    <button name="action_refresh" type="object" string="Revérifier" class="btn-secondary" invisible="install_running"/>
+                    <button special="cancel" string="Plus tard" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_setup_wizard_action" model="ir.actions.act_window">
+        <field name="name">Installation de WhatsApp Connect</field>
+        <field name="res_model">primetech.whatsapp.setup.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <data noupdate="1">
+        <!-- Ouvert automatiquement juste après l'activation du module (une seule fois). -->
+        <record id="primetech_whatsapp_setup_todo" model="ir.actions.todo" forcecreate="1">
+            <field name="name">Installation de WhatsApp Connect</field>
+            <field name="action_id" ref="primetech_whatsapp_setup_wizard_action"/>
+            <field name="sequence">5</field>
+        </record>
+    </data>
+</odoo>

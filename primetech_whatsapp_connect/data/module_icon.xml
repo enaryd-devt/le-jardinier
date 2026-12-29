@@ -1,0 +1,5 @@
+<odoo>
+    <record id="base.module_primetech_whatsapp_connect" model="ir.module.module">
+        <field name="icon">primetech_whatsapp_connect/static/description/icon.png</field>
+    </record>
+</odoo>

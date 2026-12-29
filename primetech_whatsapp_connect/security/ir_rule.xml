@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_primetech_whatsapp_account_user" model="ir.rule">
+        <field name="name">primetech.whatsapp.account.user</field>
+        <field name="model_id" ref="model_primetech_whatsapp_account"/>
+        <field name="domain_force">['|', ('user_id', '=', user.id), '|', ('default_user_ids', 'in', [user.id]), '&amp;', ('user_id', '=', False), ('default_user_ids', '=', False)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_user'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Compte ajouté par un utilisateur : lui seul (avec les gestionnaires) le modifie, le connecte ou le supprime. -->
+    <record id="rule_primetech_whatsapp_account_owner" model="ir.rule">
+        <field name="name">primetech.whatsapp.account.owner</field>
+        <field name="model_id" ref="model_primetech_whatsapp_account"/>
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_user'))]"/>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="rule_primetech_whatsapp_conversation_user" model="ir.rule">
+        <field name="name">primetech.whatsapp.conversation.user</field>
+        <field name="model_id" ref="model_primetech_whatsapp_conversation"/>
+        <field name="domain_force">['|', ('account_id.user_id', '=', user.id), '|', ('account_id.default_user_ids', 'in', [user.id]), '&amp;', ('account_id.user_id', '=', False), ('account_id.default_user_ids', '=', False)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_user'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="rule_primetech_whatsapp_message_user" model="ir.rule">
+        <field name="name">primetech.whatsapp.message.user</field>
+        <field name="model_id" ref="model_primetech_whatsapp_message"/>
+        <field name="domain_force">['|', ('account_id.user_id', '=', user.id), '|', ('account_id.default_user_ids', 'in', [user.id]), '&amp;', ('account_id.user_id', '=', False), ('account_id.default_user_ids', '=', False)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_user'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <!-- Le gestionnaire hérite du groupe utilisateur : sa règle lève la restriction aux comptes autorisés -->
+    <record id="rule_primetech_whatsapp_account_manager" model="ir.rule">
+        <field name="name">primetech.whatsapp.account.manager</field>
+        <field name="model_id" ref="model_primetech_whatsapp_account"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_manager'))]"/>
+    </record>
+
+    <!-- Le gestionnaire hérite du groupe utilisateur : sa règle lève la restriction aux comptes autorisés -->
+    <record id="rule_primetech_whatsapp_conversation_manager" model="ir.rule">
+        <field name="name">primetech.whatsapp.conversation.manager</field>
+        <field name="model_id" ref="model_primetech_whatsapp_conversation"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_manager'))]"/>
+    </record>
+
+    <!-- Le gestionnaire hérite du groupe utilisateur : sa règle lève la restriction aux comptes autorisés -->
+    <record id="rule_primetech_whatsapp_message_manager" model="ir.rule">
+        <field name="name">primetech.whatsapp.message.manager</field>
+        <field name="model_id" ref="model_primetech_whatsapp_message"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_manager'))]"/>
+    </record>
+
+    <record id="rule_primetech_whatsapp_label_user" model="ir.rule">
+        <field name="name">primetech.whatsapp.label.user</field>
+        <field name="model_id" ref="model_primetech_whatsapp_label"/>
+        <field name="domain_force">['|', ('account_id.user_id', '=', user.id), '|', ('account_id.default_user_ids', 'in', [user.id]), '&amp;', ('account_id.user_id', '=', False), ('account_id.default_user_ids', '=', False)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_user'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <!-- Le gestionnaire hérite du groupe utilisateur : sa règle lève la restriction aux comptes autorisés -->
+    <record id="rule_primetech_whatsapp_label_manager" model="ir.rule">
+        <field name="name">primetech.whatsapp.label.manager</field>
+        <field name="model_id" ref="model_primetech_whatsapp_label"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_manager'))]"/>
+    </record>
+
+    <record id="rule_primetech_whatsapp_status_user" model="ir.rule">
+        <field name="name">primetech.whatsapp.status.user</field>
+        <field name="model_id" ref="model_primetech_whatsapp_status"/>
+        <field name="domain_force">['|', ('account_id.user_id', '=', user.id), '|', ('account_id.default_user_ids', 'in', [user.id]), '&amp;', ('account_id.user_id', '=', False), ('account_id.default_user_ids', '=', False)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_user'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <!-- Le gestionnaire hérite du groupe utilisateur : sa règle lève la restriction aux comptes autorisés -->
+    <record id="rule_primetech_whatsapp_status_manager" model="ir.rule">
+        <field name="name">primetech.whatsapp.status.manager</field>
+        <field name="model_id" ref="model_primetech_whatsapp_status"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_manager'))]"/>
+    </record>
+
+    <record id="rule_primetech_whatsapp_presence_log_user" model="ir.rule">
+        <field name="name">primetech.whatsapp.presence.log.user</field>
+        <field name="model_id" ref="model_primetech_whatsapp_presence_log"/>
+        <field name="domain_force">['|', ('account_id.user_id', '=', user.id), '|', ('account_id.default_user_ids', 'in', [user.id]), '&amp;', ('account_id.user_id', '=', False), ('account_id.default_user_ids', '=', False)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_user'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Le gestionnaire hérite du groupe utilisateur : sa règle lève la restriction aux comptes autorisés -->
+    <record id="rule_primetech_whatsapp_presence_log_manager" model="ir.rule">
+        <field name="name">primetech.whatsapp.presence.log.manager</field>
+        <field name="model_id" ref="model_primetech_whatsapp_presence_log"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('primetech_whatsapp_connect.group_primetech_whatsapp_manager'))]"/>
+    </record>
+</odoo>

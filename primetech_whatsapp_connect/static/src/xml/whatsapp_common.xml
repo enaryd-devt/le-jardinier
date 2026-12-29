@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- Avatar : photo de profil WhatsApp, sinon initiales colorées (variable `conversation`). -->
+    <t t-name="primetech_whatsapp_connect.WhatsAppAvatar">
+        <span class="o_pt_wa_avatar" t-att-style="conversation.avatar ? '' : 'background:' + this.avatarColor(conversation)">
+            <img t-if="conversation.avatar" t-att-src="this.avatarUrl(conversation)" alt="" loading="lazy"/>
+            <i t-elif="conversation.is_group" class="fa" data-icon="group"/>
+            <t t-else="" t-esc="this.initials(conversation.name)"/>
+        </span>
+    </t>
+
+    <!-- Contenu d'une bulle de message (variables `message`, `showAuthor`). -->
+    <t t-name="primetech_whatsapp_connect.WhatsAppBubble">
+        <div class="o_pt_wa_bubble" t-att-data-message-id="message.id" t-att-class="{ 'o_pt_wa_bubble_failed': message.state === 'failed', 'o_pt_wa_bubble_media': this.mediaKind(message) === 'image' or this.mediaKind(message) === 'video', 'o_pt_wa_bubble_sticker': message.type === 'sticker' and message.attachment, 'o_pt_wa_bubble_reacted': message.reactions and message.reactions.length, 'o_pt_wa_bubble_highlight': this.isHighlighted(message) }">
+            <div t-if="showAuthor" class="o_pt_wa_author" t-esc="message.author_name"/>
+            <div t-if="message.direction === 'outgoing' and message.sender_name" class="o_pt_wa_sender" t-esc="message.sender_name"/>
+            <div t-if="message.forwarded and !message.revoked" class="o_pt_wa_forwarded"><i class="fa" data-icon="forward"/> Transféré</div>
+            <button t-if="message.reply" type="button" class="o_pt_wa_quote" t-on-click="() => this.onQuoteClick(message)" title="Afficher le message cité">
+                <strong t-esc="message.reply.author"/>
+                <span t-esc="message.reply.revoked ? 'Ce message a été supprimé' : message.reply.text"/>
+            </button>
+            <div t-if="message.revoked" class="o_pt_wa_revoked">
+                <i class="fa" data-icon="block"/>
+                <t t-esc="message.direction === 'outgoing' ? 'Vous avez supprimé ce message' : 'Ce message a été supprimé'"/>
+            </div>
+            <t t-set="extra" t-value="message.revoked ? {} : (message.extra or {})"/>
+            <a t-if="extra.location" class="o_pt_wa_location" t-att-href="this.mapUrl(extra.location)" target="_blank" rel="noopener noreferrer" title="Ouvrir la carte">
+                <img t-if="extra.location.thumb" t-att-src="'data:image/jpeg;base64,' + extra.location.thumb" alt=""/>
+                <span t-else="" class="o_pt_wa_location_map"><i class="fa" data-icon="location_on"/></span>
+                <span class="o_pt_wa_location_text">
+                    <strong t-esc="extra.location.name or (extra.location.live ? 'Position en direct' : 'Position')"/>
+                    <small t-esc="extra.location.address or this.coords(extra.location)"/>
+                </span>
+            </a>
+            <div t-if="extra.contacts" class="o_pt_wa_contacts">
+                <t t-foreach="extra.contacts" t-as="card" t-key="card_index">
+                    <div class="o_pt_wa_contact_card">
+                        <span class="o_pt_wa_contact_icon"><i class="fa" data-icon="person"/></span>
+                        <span class="o_pt_wa_contact_main">
+                            <strong t-esc="card.name"/>
+                            <small t-if="card.phones and card.phones.length" t-esc="'+' + card.phones[0]"/>
+                        </span>
+                    </div>
+                    <div t-if="card.phones and card.phones.length" class="o_pt_wa_card_actions">
+                        <button type="button" t-on-click="() => this.onContactCard(card, 'chat')">Discuter</button>
+                        <button type="button" t-on-click="() => this.onContactCard(card, 'save')">Ajouter aux contacts</button>
+                    </div>
+                </t>
+            </div>
+            <div t-if="extra.poll" class="o_pt_wa_poll">
+                <strong class="o_pt_wa_poll_title" t-esc="extra.poll.name"/>
+                <small class="o_pt_wa_poll_hint"><i class="fa" data-icon="bar_chart"/> <t t-esc="extra.poll.multiple ? 'Choisissez une ou plusieurs options' : 'Choisissez une option'"/></small>
+                <button t-foreach="extra.poll.options" t-as="option" t-key="option.name" type="button" class="o_pt_wa_poll_option"
+                        t-att-class="{ 'o_pt_wa_poll_mine': option.mine }" t-att-title="option.voters.join(', ')" t-on-click="() => this.onPollVote(message, option.name)">
+                    <i class="fa o_pt_wa_poll_check" t-att-data-icon="option.mine ? 'check_circle' : 'radio_button_unchecked'"/>
+                    <span class="o_pt_wa_poll_body">
+                        <span class="o_pt_wa_poll_row"><span t-esc="option.name"/><small t-esc="option.count"/></span>
+                        <span class="o_pt_wa_poll_bar"><span t-att-style="'width:' + this.pollPercent(extra.poll, option) + '%'"/></span>
+                    </span>
+                </button>
+                <button type="button" class="o_pt_wa_poll_votes" t-on-click="() => this.onPollDetails(message)">
+                    Voir les votes <small t-if="extra.poll.total" t-esc="'(' + extra.poll.total + ')'"/>
+                </button>
+            </div>
+            <a t-if="extra.link and extra.link.url" class="o_pt_wa_link" t-att-href="extra.link.url" target="_blank" rel="noopener noreferrer">
+                <img t-if="extra.link.thumb" t-att-src="'data:image/jpeg;base64,' + extra.link.thumb" alt=""/>
+                <span class="o_pt_wa_link_text">
+                    <strong t-esc="extra.link.title"/>
+                    <small t-if="extra.link.description" t-esc="extra.link.description"/>
+                    <small class="o_pt_wa_link_host" t-esc="this.hostOf(extra.link.url)"/>
+                </span>
+            </a>
+            <t t-set="kind" t-value="this.mediaKind(message)"/>
+            <button t-if="kind === 'image'" type="button" class="o_pt_wa_image" t-on-click="() => this.openMedia(message)" title="Afficher l'image">
+                <img t-att-src="'/web/image/' + message.attachment.id" t-att-alt="message.attachment.name" loading="lazy"/>
+            </button>
+            <div t-elif="kind === 'audio'" class="o_pt_wa_audio_wrap" t-att-class="{ 'o_pt_wa_voice': message.is_voice }">
+                <span t-if="message.is_voice" class="o_pt_wa_voice_icon" title="Message vocal"><i class="fa" data-icon="mic"/></span>
+                <audio class="o_pt_wa_audio" controls="controls" preload="metadata" t-att-src="this.contentUrl(message.attachment)"/>
+                <small t-if="message.is_voice and message.seconds" class="o_pt_wa_voice_time" t-esc="this.voiceLength(message.seconds)"/>
+            </div>
+            <video t-elif="kind === 'video'" class="o_pt_wa_video" controls="controls" preload="metadata" t-att-src="this.contentUrl(message.attachment)"/>
+            <div t-elif="kind === 'file'" class="o_pt_wa_file">
+                <button type="button" class="o_pt_wa_file_open" t-on-click="() => this.openMedia(message)" title="Ouvrir">
+                    <i class="fa" data-icon="description"/>
+                    <span t-esc="message.attachment.name"/>
+                </button>
+                <a t-att-href="this.contentUrl(message.attachment, true)" title="Télécharger"><i class="fa" data-icon="download"/></a>
+            </div>
+            <div t-elif="message.media_pending" class="o_pt_wa_media_missing o_pt_wa_media_loading">
+                <i class="fa fa-spin" data-icon="autorenew"/> <t t-esc="message.is_voice ? 'Récupération du message vocal…' : 'Récupération du fichier…'"/>
+            </div>
+            <div t-elif="message.media_error" class="o_pt_wa_media_missing" t-att-title="message.media_error"><i class="fa" data-icon="attach_file"/> <t t-esc="message.media_error"/></div>
+            <div t-elif="message.type !== 'text' and !message.body and !extra.contacts and !extra.poll and !extra.location" class="o_pt_wa_media_missing"><i class="fa" data-icon="attach_file"/> Média non disponible</div>
+            <div t-if="message.body and message.type !== 'location' and message.type !== 'poll'" class="o_pt_wa_text" t-out="this.formatBody(message)"/>
+            <div class="o_pt_wa_meta">
+                <i t-if="message.starred" class="fa oi-filled o_pt_wa_star" data-icon="star" title="Important"/>
+                <span t-if="message.edited and !message.revoked" class="o_pt_wa_edited">Modifié</span>
+                <span t-if="message.state === 'scheduled' and message.scheduled_at" class="o_pt_wa_planned" t-esc="this.plannedLabel(message)"/>
+                <span t-else="" t-esc="this.messageTime(message)"/>
+                <span t-if="message.direction === 'outgoing'" class="o_pt_wa_status" t-att-class="'o_pt_wa_status_' + message.state" t-att-title="this.stateLabel(message)">
+                    <svg t-if="message.state === 'sent'" class="o_pt_wa_tick" viewBox="0 0 16 11" aria-hidden="true"><path d="M1.5 6.2l3.2 3.1L14.5 1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg t-elif="message.state === 'delivered' or message.state === 'read'" class="o_pt_wa_tick o_pt_wa_tick_double" viewBox="0 0 20 11" aria-hidden="true"><path d="M1 6.2l3.2 3.1L14 1M8.6 8.4l1 .9L19.4 1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span t-elif="message.state === 'failed'" class="o_pt_wa_failed_mark">!</span>
+                    <i t-else="" class="fa" data-icon="schedule"/>
+                </span>
+            </div>
+            <div t-if="message.state === 'failed'" class="o_pt_wa_error" t-esc="message.error or 'Échec de l’envoi'"/>
+            <button t-if="message.reactions and message.reactions.length" type="button" class="o_pt_wa_reactions"
+                    t-att-title="this.reactionTitle(message)" t-on-click="() => this.onReactionsClick(message)">
+                <t t-foreach="message.reactions" t-as="reaction" t-key="reaction.emoji"><span t-esc="reaction.emoji"/></t>
+                <small t-if="this.reactionCount(message) > 1" t-esc="this.reactionCount(message)"/>
+            </button>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,101 @@
+<odoo>
+    <record id="action_report_whatsapp_campaign" model="ir.actions.report">
+        <field name="name">Rapport d'envoi WhatsApp</field>
+        <field name="model">primetech.whatsapp.campaign</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">primetech_whatsapp_connect.report_whatsapp_campaign</field>
+        <field name="print_report_name">'Rapport WhatsApp - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_primetech_whatsapp_campaign"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_whatsapp_campaign">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="campaign">
+                <t t-call="web.external_layout">
+                    <t t-set="total" t-value="len(campaign.message_ids) or 0"/>
+                    <t t-set="states" t-value="dict(campaign.message_ids._fields['state']._description_selection(campaign.env))"/>
+                    <div class="page pt-wa-report">
+                        <style>
+                            .pt-wa-report { font-size: 12px; color: #1f2a37; }
+                            .pt-wa-report .pt-head { border-left: 6px solid #25D366; padding: 4px 0 4px 14px; margin-bottom: 18px; }
+                            .pt-wa-report .pt-head h2 { margin: 0; font-size: 22px; color: #0b3d36; }
+                            .pt-wa-report .pt-head p { margin: 2px 0 0; color: #54656f; }
+                            .pt-wa-report .pt-kpis { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 8px 0; margin: 0 -8px 16px; }
+                            .pt-wa-report .pt-kpi { background: #f4f7f6; border-radius: 10px; padding: 10px 12px; text-align: center; border-top: 4px solid #9aa4b2; }
+                            .pt-wa-report .pt-kpi b { display: block; font-size: 22px; line-height: 1.1; }
+                            .pt-wa-report .pt-kpi span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #54656f; }
+                            .pt-wa-report .pt-kpi small { color: #54656f; }
+                            .pt-wa-report .pt-bar { height: 12px; border-radius: 6px; background: #e7ecef; overflow: hidden; margin: 4px 0 4px; }
+                            .pt-wa-report .pt-bar div { height: 12px; float: left; }
+                            .pt-wa-report .pt-legend span { display: inline-block; margin-right: 14px; color: #54656f; font-size: 10px; }
+                            .pt-wa-report .pt-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+                            .pt-wa-report table.pt-detail { width: 100%; border-collapse: collapse; margin-top: 14px; }
+                            .pt-wa-report table.pt-detail th { background: #128C7E; color: #fff; padding: 7px 8px; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; text-align: left; }
+                            .pt-wa-report table.pt-detail td { padding: 6px 8px; border-bottom: 1px solid #e7ecef; vertical-align: top; }
+                            .pt-wa-report table.pt-detail tr:nth-child(even) td { background: #fafbfb; }
+                            .pt-wa-report .pt-pill { display: inline-block; padding: 2px 9px; border-radius: 10px; color: #fff; font-size: 10px; font-weight: bold; white-space: nowrap; }
+                            .pt-wa-report .pt-msg { color: #54656f; font-size: 10px; }
+                            .pt-wa-report .pt-error { color: #E02424; font-size: 10px; }
+                        </style>
+                        <t t-set="colors" t-value="{'read': '#53BDEB', 'delivered': '#25D366', 'sent': '#F5B700', 'scheduled': '#9AA4B2', 'draft': '#9AA4B2', 'failed': '#E02424'}"/>
+
+                        <div class="pt-head">
+                            <h2>Rapport d'envoi WhatsApp</h2>
+                            <p><strong t-out="campaign.name"/> · compte <span t-out="campaign.account_id.name"/></p>
+                            <p>
+                                Début : <span t-out="campaign.scheduled_at" t-options="{'widget': 'datetime'}"/>
+                                <t t-if="campaign.planned_end_at"> · fin <span t-out="campaign.planned_end_at" t-options="{'widget': 'datetime'}"/></t>
+                                · édité le <span t-out="context_timestamp(datetime.datetime.now()).strftime('%d/%m/%Y %H:%M')"/>
+                            </p>
+                        </div>
+
+                        <table class="pt-kpis">
+                            <tr>
+                                <td class="pt-kpi" style="border-top-color: #128C7E;"><b t-out="total"/><span>Destinataires</span></td>
+                                <td class="pt-kpi" style="border-top-color: #9AA4B2;"><b t-out="campaign.pending_count"/><span>En attente</span><small t-out="str(campaign._report_pct(campaign.pending_count)) + ' %'"/></td>
+                                <td class="pt-kpi" style="border-top-color: #F5B700;"><b t-out="campaign.not_delivered_count"/><span>Envoyés, non reçus</span><small t-out="str(campaign._report_pct(campaign.not_delivered_count)) + ' %'"/></td>
+                                <td class="pt-kpi" style="border-top-color: #25D366;"><b t-out="campaign.delivered_count"/><span>Reçus</span><small t-out="str(campaign._report_pct(campaign.delivered_count)) + ' %'"/></td>
+                                <td class="pt-kpi" style="border-top-color: #53BDEB;"><b t-out="campaign.read_count"/><span>Lus</span><small t-out="str(campaign._report_pct(campaign.read_count)) + ' %'"/></td>
+                                <td class="pt-kpi" style="border-top-color: #E02424;"><b t-out="campaign.failed_count"/><span>Échecs</span><small t-out="str(campaign._report_pct(campaign.failed_count)) + ' %'"/></td>
+                            </tr>
+                        </table>
+
+                        <div class="pt-bar">
+                            <div t-attf-style="width: {{ campaign._report_pct(campaign.read_count) }}%; background: #53BDEB;"/>
+                            <div t-attf-style="width: {{ campaign._report_pct(campaign.delivered_count - campaign.read_count) }}%; background: #25D366;"/>
+                            <div t-attf-style="width: {{ campaign._report_pct(campaign.not_delivered_count) }}%; background: #F5B700;"/>
+                            <div t-attf-style="width: {{ campaign._report_pct(campaign.failed_count) }}%; background: #E02424;"/>
+                        </div>
+                        <div class="pt-legend">
+                            <span><i style="background: #53BDEB;"/>Lus</span>
+                            <span><i style="background: #25D366;"/>Reçus</span>
+                            <span><i style="background: #F5B700;"/>Envoyés, non reçus</span>
+                            <span><i style="background: #E02424;"/>Échecs</span>
+                            <span><i style="background: #E7ECEF;"/>En attente</span>
+                        </div>
+
+                        <table class="pt-detail">
+                            <thead>
+                                <tr><th>Destinataire</th><th>Numéro</th><th>Prévu le</th><th>Statut</th><th>Message</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="campaign.line_ids" t-as="line">
+                                    <t t-set="message" t-value="line.message_id"/>
+                                    <td><strong t-out="line.partner_id.display_name"/></td>
+                                    <td>+<span t-out="message.conversation_id.phone"/></td>
+                                    <td><span t-out="message.scheduled_at" t-options="{'widget': 'datetime'}"/></td>
+                                    <td><span class="pt-pill" t-attf-style="background: {{ colors.get(message.state, '#9AA4B2') }};" t-out="states.get(message.state, '')"/></td>
+                                    <td>
+                                        <div class="pt-msg" t-out="(message.body or '')[:160] + ('…' if len(message.body or '') &gt; 160 else '')"/>
+                                        <div t-if="message.error_message" class="pt-error" t-out="message.error_message[:200]"/>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

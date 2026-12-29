@@ -1,0 +1,14 @@
+<odoo>
+ <menuitem id="primetech_whatsapp_menu_root" name="WhatsApp" web_icon="primetech_whatsapp_connect,static/description/icon.png" sequence="40" groups="primetech_whatsapp_connect.group_primetech_whatsapp_user"/>
+ <menuitem id="primetech_whatsapp_menu_conversations" name="Conversations" parent="primetech_whatsapp_menu_root" action="primetech_whatsapp_inbox_action" sequence="10" groups="primetech_whatsapp_connect.group_primetech_whatsapp_user"/>
+ <menuitem id="primetech_whatsapp_menu_sending" name="Envois" parent="primetech_whatsapp_menu_root" sequence="20" groups="primetech_whatsapp_connect.group_primetech_whatsapp_user"/>
+ <menuitem id="primetech_whatsapp_menu_campaigns" name="Envois en masse" parent="primetech_whatsapp_menu_sending" action="primetech_whatsapp_campaign_action" sequence="10" groups="primetech_whatsapp_connect.group_primetech_whatsapp_user"/>
+ <menuitem id="primetech_whatsapp_menu_scheduled" name="Messages planifiés" parent="primetech_whatsapp_menu_sending" action="primetech_whatsapp_scheduled_action" sequence="20" groups="primetech_whatsapp_connect.group_primetech_whatsapp_user"/>
+ <menuitem id="primetech_whatsapp_menu_automations" name="Envois automatiques" parent="primetech_whatsapp_menu_sending" action="primetech_whatsapp_rule_action" sequence="30" groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager,base.group_system"/>
+ <menuitem id="primetech_whatsapp_menu_automation_wizard" name="Nouvel envoi automatique (assistant)" parent="primetech_whatsapp_menu_sending" action="primetech_whatsapp_automation_wizard_action" sequence="31" groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager,base.group_system"/>
+ <menuitem id="primetech_whatsapp_menu_reporting" name="Rapports" parent="primetech_whatsapp_menu_root" sequence="80" groups="primetech_whatsapp_connect.group_primetech_whatsapp_user"/>
+ <menuitem id="primetech_whatsapp_menu_report_sending" name="Suivi des envois" parent="primetech_whatsapp_menu_reporting" action="primetech_whatsapp_report_action" sequence="10" groups="primetech_whatsapp_connect.group_primetech_whatsapp_user"/>
+ <menuitem id="primetech_whatsapp_menu_my_accounts" name="Mes comptes WhatsApp" parent="primetech_whatsapp_menu_root" action="primetech_whatsapp_account_action_mine" sequence="85" groups="primetech_whatsapp_connect.group_primetech_whatsapp_user"/>
+ <menuitem id="primetech_whatsapp_menu_accounts" name="Configuration" parent="primetech_whatsapp_menu_root" action="primetech_whatsapp_account_action" sequence="90" groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager,base.group_system"/>
+ <menuitem id="primetech_whatsapp_menu_setup" name="Installation du connecteur" parent="primetech_whatsapp_menu_root" action="primetech_whatsapp_setup_action" sequence="95" groups="base.group_system"/>
+</odoo>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="primetech_whatsapp_connect.WhatsAppChatPopup">
+        <div class="o_pt_wa_popups">
+            <!-- Petite fenêtre de discussion, à gauche des bulles -->
+            <section t-if="this.state.window" class="o_pt_wa_popup" role="dialog" t-att-aria-label="'WhatsApp - ' + this.state.window.conversation.name">
+                <t t-set="win" t-value="this.state.window"/>
+                <t t-set="conversation" t-value="win.conversation"/>
+                <header class="o_pt_wa_popup_head">
+                    <t t-call="primetech_whatsapp_connect.WhatsAppAvatar"/>
+                    <div class="o_pt_wa_popup_title">
+                        <strong t-esc="conversation.name"/>
+                        <small t-if="!conversation.is_group">+<t t-esc="conversation.phone"/></small>
+                    </div>
+                    <button type="button" class="btn btn-link o_pt_wa_popup_btn" title="Ouvrir dans Conversations" t-on-click="() => this.openInInbox()"><i class="fa" data-icon="forum"/></button>
+                    <button type="button" class="btn btn-link o_pt_wa_popup_btn" title="Réduire" t-on-click="() => this.closeWindow()"><i class="fa" data-icon="close"/></button>
+                </header>
+                <div class="o_pt_wa_popup_thread" t-ref="thread">
+                    <div t-if="win.loading" class="o_pt_wa_loading"><i class="fa fa-spin" data-icon="autorenew"/> Chargement…</div>
+                    <t t-foreach="win.messages" t-as="message" t-key="message.id">
+                        <div class="o_pt_wa_row" t-att-class="message.direction === 'outgoing' ? 'o_pt_wa_row_out' : 'o_pt_wa_row_in'">
+                            <t t-call="primetech_whatsapp_connect.WhatsAppBubble">
+                                <t t-set="showAuthor" t-value="conversation.is_group and message.direction === 'incoming' and message.author_name"/>
+                            </t>
+                        </div>
+                    </t>
+                </div>
+                <footer t-if="this.state.recording" class="o_pt_wa_popup_composer o_pt_wa_recording">
+                    <button type="button" class="btn btn-light o_pt_wa_attach" title="Annuler le vocal" t-att-disabled="this.state.recording.sending" t-on-click="() => this.cancelRecording()"><i class="fa" data-icon="delete"/></button>
+                    <div class="o_pt_wa_recording_bar">
+                        <span class="o_pt_wa_recording_dot"/>
+                        <span t-esc="this.voiceDuration(this.state.recording.seconds)"/>
+                    </div>
+                    <button type="button" class="btn btn-primary o_pt_wa_send" title="Envoyer le message vocal" t-att-disabled="this.state.recording.sending" t-on-click="() => this.stopRecording(true)">
+                        <i class="fa" t-att-class="{ 'fa-spin': this.state.recording.sending }" t-att-data-icon="this.state.recording.sending ? 'autorenew' : 'send'"/>
+                    </button>
+                </footer>
+                <footer t-else="" class="o_pt_wa_popup_composer">
+                    <button type="button" class="btn btn-light o_pt_wa_attach" title="Emoji" t-ref="emoji"><i class="fa" data-icon="sentiment_satisfied"/></button>
+                    <textarea class="form-control o_pt_wa_input" rows="1" placeholder="Répondre…" autofocus="autofocus" t-ref="input" t-att-value="win.composer" t-on-input="(ev) => win.composer = ev.target.value" t-on-keydown="(ev) => this.onComposerKeydown(ev)"/>
+                    <button t-if="this.canRecordVoice and !win.composer.trim()" type="button" class="btn btn-primary o_pt_wa_send o_pt_wa_mic" title="Enregistrer un message vocal" t-on-click="() => this.startRecording()">
+                        <i class="fa" data-icon="mic"/>
+                    </button>
+                    <button t-else="" type="button" class="btn btn-primary o_pt_wa_send" title="Envoyer (Entrée)" t-att-disabled="win.sending or !win.composer.trim()" t-on-click="() => this.send()">
+                        <i class="fa" t-att-class="{ 'fa-spin': win.sending }" t-att-data-icon="win.sending ? 'autorenew' : 'send'"/>
+                    </button>
+                </footer>
+            </section>
+
+            <!-- Bulles des contacts ayant écrit -->
+            <div t-if="this.state.bubbles.length" class="o_pt_wa_bubbles">
+                <t t-foreach="this.state.bubbles" t-as="bubble" t-key="bubble.conversation.id">
+                    <t t-set="conversation" t-value="bubble.conversation"/>
+                    <div class="o_pt_wa_chathead" t-att-class="{ 'o_pt_wa_chathead_active': this.openId === conversation.id }">
+                        <button type="button" class="o_pt_wa_chathead_btn" t-att-title="conversation.name" t-on-click="() => this.openBubble(bubble)">
+                            <t t-call="primetech_whatsapp_connect.WhatsAppAvatar"/>
+                            <span t-if="bubble.unread" class="o_pt_wa_chathead_badge" t-esc="bubble.unread"/>
+                        </button>
+                        <button type="button" class="o_pt_wa_chathead_close" title="Masquer" t-on-click="() => this.dismissBubble(bubble)"><i class="fa" data-icon="close"/></button>
+                    </div>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

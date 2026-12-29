@@ -1,0 +1,146 @@
+<odoo>
+    <record id="primetech_whatsapp_account_view_list" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.account.list</field>
+        <field name="model">primetech.whatsapp.account</field>
+        <field name="arch" type="xml"><list><field name="name"/><field name="is_default_sender" widget="boolean_toggle"/><field name="display_phone_number"/><field name="company_id"/><field name="web_connection_state" widget="badge"/><field name="active"/></list></field>
+    </record>
+
+    <record id="primetech_whatsapp_account_view_form" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.account.form</field>
+        <field name="model">primetech.whatsapp.account</field>
+        <field name="arch" type="xml">
+            <form string="Compte WhatsApp Business" class="o_whatsapp_account_form">
+                <header>
+                    <button name="action_refresh_web_connection" type="object" string="Actualiser le QR" class="btn-secondary" icon="fa-refresh" invisible="web_connection_state != 'waiting_qr'" groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager"/>
+                    <button name="wa_reconnect" type="object" string="Reconnecter (nouveau QR)" class="btn-secondary" icon="fa-qrcode" invisible="web_connection_state != 'connected'" groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager" confirm="La liaison actuelle avec le téléphone sera supprimée et un nouveau QR code devra être scanné. Les conversations enregistrées dans Odoo sont conservées. Continuer ?"/>
+                    <button name="action_disconnect_web" type="object" string="Deconnecter" class="btn-secondary" icon="fa-power-off" invisible="web_connection_state != 'connected'" groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager"/>
+                    <button name="action_set_default_sender" type="object" string="Utiliser pour les envois" class="btn-secondary" icon="fa-paper-plane" invisible="is_default_sender or not active" groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager"/>
+                    <field name="web_connection_state" widget="statusbar" statusbar_visible="disconnected,waiting_qr,connected"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_conversations" type="object" class="oe_stat_button" icon="fa-comments" groups="primetech_whatsapp_connect.group_primetech_whatsapp_user">
+                            <div class="o_stat_info"><span class="o_stat_text">Conversations</span></div>
+                        </button>
+                    </div>
+                    <div class="oe_title"><label for="name" string="Nom"/><h1><field name="name" placeholder="ex. Compte WhatsApp commercial"/></h1></div>
+                    <field name="web_is_connected" invisible="1"/>
+                    <group string="Connexion WhatsApp Web" col="2" class="o_whatsapp_connection_panel">
+                        <group>
+                            <div class="o_whatsapp_connection_status"><field name="web_status_message" nolabel="1" readonly="1"/></div>
+                            <field name="web_session_id" readonly="1"/>
+                            <field name="web_bridge_url" groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager"/>
+                        </group>
+                        <group>
+                            <field name="web_qr_code" widget="pt_whatsapp_qr" nolabel="1" colspan="2" groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager"/>
+                        </group>
+                    </group>
+                    <group string="Compte WhatsApp" col="2">
+                        <group><field name="display_phone_number"/><field name="phone_number_id"/></group>
+                        <group><field name="is_active"/><field name="default_country_code" placeholder="237"/></group>
+                    </group>
+                    <group string="Envois planifiés et automatiques" name="sender">
+                        <field name="is_default_sender"/>
+                        <div class="text-muted small" colspan="2">Quand plusieurs comptes sont actifs, les envois planifiés et automatiques partent uniquement du compte d'envoi, sauf si une règle désigne un autre compte. S'il est déconnecté, les messages passent en échec au lieu de partir d'un autre numéro.</div>
+                    </group>
+                    <group string="Notifications" name="notifications">
+                        <field name="notification_sound" filename="notification_sound_name" widget="binary"/>
+                        <field name="notification_sound_name" invisible="1"/>
+                        <div class="text-muted small" colspan="2">Formats acceptés : MP3, OGG, WAV, M4A, WEBM. Laissez vide pour utiliser le son façon WhatsApp.</div>
+                    </group>
+                    <group string="Présence des contacts" name="presence">
+                        <field name="presence_tracking" widget="boolean_toggle"/>
+                        <div class="text-muted small" colspan="2">Enregistre quand les contacts suivis (bouton « Suivre la présence » dans les infos du contact) sont en ligne, et leur dernière présence. WhatsApp ne transmet cette information qu'à un appareil lui-même en ligne : tant que le suivi est actif, le compte apparaît « en ligne » et le téléphone peut ne plus afficher les notifications. Les contacts qui masquent leur présence dans leurs paramètres de confidentialité restent invisibles.</div>
+                    </group>
+                    <group string="Limites des envois en masse" name="mass_limits">
+                        <group>
+                            <field name="mass_limit_day"/>
+                            <field name="mass_limit_week"/>
+                            <field name="mass_limit_month"/>
+                            <field name="mass_send_hour" widget="float_time"/>
+                        </group>
+                        <group string="Utilisation et prévisions">
+                            <label for="mass_sent_today" string="Aujourd'hui"/>
+                            <div class="o_row"><field name="mass_sent_today" class="oe_inline"/> envoyés, <field name="mass_planned_today" class="oe_inline"/> prévus</div>
+                            <label for="mass_sent_week" string="Cette semaine"/>
+                            <div class="o_row"><field name="mass_sent_week" class="oe_inline"/> envoyés, <field name="mass_planned_week" class="oe_inline"/> prévus</div>
+                            <label for="mass_sent_month" string="Ce mois-ci"/>
+                            <div class="o_row"><field name="mass_sent_month" class="oe_inline"/> envoyés, <field name="mass_planned_month" class="oe_inline"/> prévus</div>
+                        </group>
+                        <div class="text-muted small" colspan="2">0 = illimité. Quand une limite est atteinte, les envois restants des campagnes sont reportés à la période suivante, à l'heure de reprise.</div>
+                    </group>
+                    <group string="Utilisateurs autorisés">
+                        <field name="user_id" widget="many2one_avatar_user" placeholder="Compte de la société (géré par les administrateurs)"/>
+                        <field name="default_user_ids" nolabel="1" colspan="2" widget="many2many_tags_avatar" options="{'no_create': True}" placeholder="Tous les utilisateurs WhatsApp de la société"/>
+                        <div class="text-muted small" colspan="2">Le propriétaire (utilisateur qui a ajouté le compte) peut le connecter, le reconnecter et le configurer. Les utilisateurs autorisés lisent et répondent aux conversations et reçoivent les notifications, sans pouvoir configurer le compte. Sans propriétaire ni utilisateur autorisé, le compte est ouvert à tous les utilisateurs WhatsApp de la société.</div>
+                    </group>
+                    <group string="Réception" invisible="not web_receive_blocked">
+                        <field name="web_receive_blocked"/>
+                        <field name="web_receive_blocked_since"/>
+                    </group>
+                    <field name="active" invisible="1"/>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <!-- Compte ajouté par un utilisateur : connexion par QR code et réglages personnels uniquement.
+         Aussi utilisée comme fenêtre de connexion / reconnexion depuis les conversations. -->
+    <record id="primetech_whatsapp_account_view_form_user" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.account.form.user</field>
+        <field name="model">primetech.whatsapp.account</field>
+        <field name="priority">30</field>
+        <field name="arch" type="xml">
+            <form string="Mon compte WhatsApp" class="o_whatsapp_account_form">
+                <header>
+                    <button name="wa_reconnect" type="object" string="Reconnecter (nouveau QR)" class="btn-secondary" icon="fa-qrcode" invisible="not id or not can_manage or web_connection_state != 'connected'" confirm="La liaison actuelle avec le téléphone sera supprimée et un nouveau QR code devra être scanné. Les conversations enregistrées dans Odoo sont conservées. Continuer ?"/>
+                    <button name="action_disconnect_web" type="object" string="Déconnecter" class="btn-secondary" icon="fa-power-off" invisible="not id or not can_manage or web_connection_state != 'connected'"/>
+                    <field name="web_connection_state" widget="statusbar" statusbar_visible="disconnected,waiting_qr,connected"/>
+                </header>
+                <sheet>
+                    <field name="can_manage" invisible="1"/>
+                    <field name="web_is_connected" invisible="1"/>
+                    <field name="web_receive_blocked" invisible="1"/>
+                    <div class="alert alert-danger" role="alert" invisible="not web_receive_blocked">
+                        WhatsApp ne livre plus les messages à ce compte. Cliquez sur « Reconnecter (nouveau QR) » puis scannez le QR code avec le téléphone du compte.
+                    </div>
+                    <div class="oe_title"><label for="name" string="Nom"/><h1><field name="name" placeholder="ex. Mon WhatsApp commercial" readonly="id and not can_manage"/></h1></div>
+                    <group string="Connexion WhatsApp" col="2" class="o_whatsapp_connection_panel">
+                        <group>
+                            <div class="o_whatsapp_connection_status" colspan="2"><field name="web_status_message" nolabel="1" readonly="1"/></div>
+                            <div class="text-muted small" colspan="2">Sur le téléphone : WhatsApp › Appareils connectés › Connecter un appareil, puis scannez le QR code.</div>
+                        </group>
+                        <group>
+                            <field name="web_qr_code" widget="pt_whatsapp_qr" nolabel="1" colspan="2" invisible="id and not can_manage"/>
+                        </group>
+                    </group>
+                    <group string="Compte" col="2">
+                        <group><field name="display_phone_number" readonly="id and not can_manage"/><field name="default_country_code" placeholder="237" readonly="id and not can_manage"/></group>
+                        <group><field name="user_id" readonly="1" invisible="not user_id"/><field name="notification_sound" filename="notification_sound_name" widget="binary" readonly="id and not can_manage"/><field name="notification_sound_name" invisible="1"/></group>
+                    </group>
+                    <group string="Partager les conversations">
+                        <field name="default_user_ids" nolabel="1" colspan="2" widget="many2many_tags_avatar" options="{'no_create': True}" placeholder="Moi seul" readonly="id and not can_manage"/>
+                        <div class="text-muted small" colspan="2">Ces collègues lisent et répondent aux conversations de ce compte, sans pouvoir le configurer ni le reconnecter.</div>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_account_action_mine" model="ir.actions.act_window">
+        <field name="name">Mes comptes WhatsApp</field>
+        <field name="res_model">primetech.whatsapp.account</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[("user_id", "=", uid)]</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('primetech_whatsapp_account_view_list')}), (0, 0, {'view_mode': 'form', 'view_id': ref('primetech_whatsapp_account_view_form_user')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Ajoutez votre compte WhatsApp</p>
+            <p>Créez le compte puis scannez le QR code avec votre téléphone. Vous pourrez le reconnecter vous-même depuis les conversations.</p>
+        </field>
+    </record>
+
+    <record id="primetech_whatsapp_account_action" model="ir.actions.act_window">
+        <field name="name">Comptes WhatsApp</field><field name="res_model">primetech.whatsapp.account</field><field name="view_mode">list,form</field>
+    </record>
+</odoo>

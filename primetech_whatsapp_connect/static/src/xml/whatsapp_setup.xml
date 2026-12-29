@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="primetech_whatsapp_connect.WhatsAppSetup">
+        <div class="o_pt_wa_setup o_action">
+            <div t-if="this.state.loading" class="o_pt_wa_setup_card text-muted">Vérification du serveur…</div>
+            <t t-else="">
+                <t t-set="data" t-value="this.state.data"/>
+                <div class="o_pt_wa_setup_card o_pt_wa_setup_head">
+                    <div>
+                        <h2>Installation de WhatsApp Connect</h2>
+                        <p class="text-muted mb-0">Le module a besoin d'un connecteur WhatsApp Web (programme Node.js) qui tourne en service sur ce serveur.
+                            Cet assistant vérifie tout ce qui est nécessaire et installe ce qui manque.</p>
+                    </div>
+                    <div t-if="data.ready" class="o_pt_wa_setup_badge o_ok"><i class="fa" data-icon="check_circle"/> Tout est prêt</div>
+                    <div t-else="" class="o_pt_wa_setup_badge o_error"><i class="fa" data-icon="error"/> <t t-esc="this.errorCount"/> élément(s) à corriger</div>
+                </div>
+
+                <div class="o_pt_wa_setup_card">
+                    <div class="o_pt_wa_setup_title">
+                        <h3>1. Vérifications</h3>
+                        <button class="btn btn-secondary btn-sm" t-att-disabled="this.state.checking" t-on-click="() => this.refresh()">
+                            <i class="fa" data-icon="refresh"/> <t t-esc="this.state.checking ? 'Vérification…' : 'Revérifier'"/>
+                        </button>
+                    </div>
+                    <table class="o_pt_wa_setup_checks">
+                        <tr t-foreach="data.checks" t-as="check" t-key="check.key" t-att-class="'o_' + check.status">
+                            <td class="o_icon"><i class="fa" t-att-data-icon="this.statusIcon(check.status)"/></td>
+                            <td>
+                                <strong t-esc="check.label"/>
+                                <div class="text-muted small" t-esc="check.detail"/>
+                                <div t-if="check.fix" class="small o_fix" t-esc="check.fix"/>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="o_pt_wa_setup_card">
+                    <h3>2. Paramètres du connecteur</h3>
+                    <p class="text-muted">Chaque base Odoo de ce serveur a son propre connecteur (dossier, service et port distincts) :
+                        plusieurs bases peuvent ainsi connecter leurs numéros WhatsApp sans se gêner. Un même connecteur gère
+                        tous les numéros de sa base. Les valeurs proposées sont libres sur ce serveur.</p>
+                    <div class="o_pt_wa_setup_grid">
+                        <label>Dossier d'installation
+                            <input class="form-control" t-att-value="this.state.settings.bridge_dir" t-on-input="(ev) => this.state.settings.bridge_dir = ev.target.value"/>
+                            <small class="text-muted">Contient le programme et les sessions WhatsApp (à sauvegarder).</small>
+                        </label>
+                        <label>Nom du service systemd
+                            <input class="form-control" t-att-value="this.state.settings.bridge_service" t-on-input="(ev) => this.state.settings.bridge_service = ev.target.value"/>
+                            <small class="text-muted">Démarre le connecteur avec le serveur.</small>
+                        </label>
+                        <label>Adresse locale du connecteur
+                            <input class="form-control" t-att-value="this.state.settings.web_bridge_url" t-on-input="(ev) => this.state.settings.web_bridge_url = ev.target.value"/>
+                            <small class="text-muted">http://127.0.0.1:&lt;port&gt;, un port différent par base Odoo (3010 à 3099), accessible uniquement depuis le serveur.</small>
+                        </label>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" t-on-click="() => this.saveSettings()">Enregistrer les paramètres</button>
+                </div>
+
+                <div class="o_pt_wa_setup_card">
+                    <h3>3. Installer ou mettre à jour le connecteur</h3>
+                    <p t-if="data.is_windows">L'installation fait, sur ce serveur Windows : installation de <strong>Node.js 22</strong> (si Node.js &lt; 20, depuis nodejs.org),
+                        copie du connecteur dans le dossier ci-dessus, <strong>npm install</strong>, création et démarrage du service Windows
+                        <strong t-esc="this.state.settings.bridge_service"/> (NSSM livré avec Odoo, sinon tâche planifiée au démarrage).
+                        Il faut un accès Internet et qu'Odoo tourne avec les droits administrateur (service Windows d'Odoo).</p>
+                    <p t-else="">L'installation fait, sur ce serveur : installation de <strong>curl et Node.js 22</strong> (si Node.js &lt; 20, dépôt NodeSource),
+                        copie du connecteur dans le dossier ci-dessus, <strong>npm install</strong>, création et démarrage du service systemd
+                        <strong t-esc="this.state.settings.bridge_service"/> exécuté par l'utilisateur <strong t-esc="data.odoo_user"/>.
+                        Il faut un accès Internet et les droits administrateur (sudo).</p>
+                    <t t-if="data.auto_install">
+                        <div t-if="data.needs_password" class="o_pt_wa_setup_grid">
+                            <label>Compte administrateur du serveur (Linux)
+                                <input class="form-control" autocomplete="off" t-att-placeholder="'vide = ' + data.odoo_user" t-att-value="this.state.login" t-on-input="(ev) => this.state.login = ev.target.value"/>
+                                <small class="text-muted">Compte qui a le droit <code>sudo</code> (ex. ubuntu, debian, administrator). Laissez vide si l'utilisateur d'Odoo (<t t-esc="data.odoo_user"/>) a lui-même le droit sudo.</small>
+                            </label>
+                            <label>Mot de passe de ce compte
+                                <input class="form-control" type="password" autocomplete="new-password" t-att-value="this.state.password" t-on-input="(ev) => this.state.password = ev.target.value"/>
+                                <small class="text-muted">Utilisé une seule fois pour sudo : il n'est ni enregistré, ni écrit dans le journal.</small>
+                            </label>
+                        </div>
+                        <button class="btn btn-primary" t-att-disabled="this.state.install.running or (data.needs_password and !this.state.password)" t-on-click="() => this.install()">
+                            <i class="fa" data-icon="download"/> <t t-esc="this.state.install.running ? 'Installation en cours…' : 'Installer le connecteur'"/>
+                        </button>
+                    </t>
+                    <div t-else="" class="alert alert-warning mb-0">Installation automatique impossible : <t t-esc="data.auto_install_reason"/></div>
+
+                    <div t-if="this.state.install.log" class="mt-3">
+                        <div t-if="this.state.install.hint" class="alert alert-danger" t-esc="this.state.install.hint"/>
+                        <div t-elif="this.state.install.exit_code === 0" class="alert alert-success mb-2">Installation terminée.</div>
+                        <div t-elif="this.state.install.exit_code !== null" class="alert alert-danger mb-2">L'installation a échoué (code <t t-esc="this.state.install.exit_code"/>) : voir le journal.</div>
+                        <pre class="o_pt_wa_setup_log" t-esc="this.state.install.log"/>
+                    </div>
+                </div>
+
+                <div class="o_pt_wa_setup_card">
+                    <h3>Installation manuelle (alternative)</h3>
+                    <p class="mb-2">Si vous préférez ne pas saisir de mot de passe ici, lancez cette commande sur le serveur (<t t-if="data.is_windows">PowerShell « Exécuter en tant qu'administrateur »</t><t t-else="">terminal</t>), puis cliquez sur « Revérifier » :</p>
+                    <div class="o_pt_wa_setup_cmd"><code t-esc="data.manual_command"/><button class="btn btn-light btn-sm" title="Copier" t-on-click="() => this.copyCommand(data.manual_command)"><i class="fa" data-icon="content_copy"/></button></div>
+                </div>
+
+                <div t-if="data.ready" class="o_pt_wa_setup_card">
+                    <h3>4. Connecter un numéro WhatsApp</h3>
+                    <p>Créez un compte WhatsApp, cliquez sur « Connecter WhatsApp » et scannez le QR code avec le téléphone.</p>
+                    <button class="btn btn-primary" t-on-click="() => this.openAccounts()">Ouvrir les comptes WhatsApp</button>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

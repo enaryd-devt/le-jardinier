@@ -1,0 +1,44 @@
+<odoo>
+    <record id="view_base_module_uninstall_primetech_whatsapp" model="ir.ui.view">
+        <field name="name">base.module.uninstall.primetech.whatsapp</field>
+        <field name="model">base.module.uninstall</field>
+        <field name="inherit_id" ref="base.view_base_module_uninstall"/>
+        <field name="arch" type="xml">
+            <xpath expr="//footer" position="before">
+                <field name="primetech_whatsapp_impacted" invisible="1"/>
+                <field name="primetech_whatsapp_node_by_module" invisible="1"/>
+                <field name="primetech_whatsapp_auto" invisible="1"/>
+                <field name="primetech_whatsapp_needs_password" invisible="1"/>
+                <div invisible="not primetech_whatsapp_impacted" class="alert alert-info mt-3 mb-0" role="status">
+                    <strong>WhatsApp Connect a installé des éléments sur le serveur</strong> : le connecteur (service, programme
+                    Node.js et sessions WhatsApp dans <field name="primetech_whatsapp_bridge_dir" class="d-inline" readonly="1"/>)
+                    et Node.js lui-même s'il n'était pas déjà présent.
+                    <div class="d-flex align-items-center gap-2 mt-2">
+                        <field name="primetech_whatsapp_remove_system" nolabel="1"/>
+                        <label for="primetech_whatsapp_remove_system" class="fw-bold"/>
+                    </div>
+                    <div class="small">Non coché : tout reste sur le serveur et sera détecté puis réutilisé à la prochaine installation.</div>
+                    <div invisible="not primetech_whatsapp_remove_system" class="mt-2">
+                        <div class="d-flex align-items-center gap-2" invisible="not primetech_whatsapp_node_by_module">
+                            <field name="primetech_whatsapp_remove_node" nolabel="1"/>
+                            <label for="primetech_whatsapp_remove_node"/>
+                        </div>
+                        <div class="small text-muted" invisible="primetech_whatsapp_node_by_module">Node.js était déjà présent avant le module : il sera conservé.</div>
+                        <div class="small">Les sessions WhatsApp seront supprimées : après une réinstallation, il faudra rescanner le QR code.</div>
+                        <group invisible="not primetech_whatsapp_auto or not primetech_whatsapp_needs_password" class="mt-2 mb-0">
+                            <field name="primetech_whatsapp_login" placeholder="ex. ubuntu, debian, administrator"/>
+                            <field name="primetech_whatsapp_password" password="True"/>
+                        </group>
+                        <div invisible="primetech_whatsapp_auto" class="small mt-2">
+                            <field name="primetech_whatsapp_reason" readonly="1"/> Commande à lancer sur le serveur :
+                            <field name="primetech_whatsapp_command" widget="CopyClipboardChar" readonly="1" class="text-break d-block"/>
+                        </div>
+                    </div>
+                </div>
+            </xpath>
+            <xpath expr="//footer/button[@name='action_uninstall']" position="attributes">
+                <attribute name="context">{'primetech_password': primetech_whatsapp_password}</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

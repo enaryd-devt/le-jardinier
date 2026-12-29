@@ -1,0 +1,38 @@
+<odoo>
+    <record id="ir_cron_primetech_whatsapp_ensure_sessions" model="ir.cron">
+        <field name="name">WhatsApp : maintenir tous les comptes connectés</field>
+        <field name="model_id" ref="model_primetech_whatsapp_account"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_ensure_web_sessions()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
+    <record id="ir_cron_primetech_whatsapp_scheduled_messages" model="ir.cron">
+        <field name="name">WhatsApp : envoyer les messages planifiés</field>
+        <field name="model_id" ref="model_primetech_whatsapp_message"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_send_scheduled_messages()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
+    <record id="ir_cron_primetech_whatsapp_fetch_media" model="ir.cron">
+        <field name="name">WhatsApp : récupérer les fichiers des anciennes conversations</field>
+        <field name="model_id" ref="model_primetech_whatsapp_message"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_fetch_pending_media()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
+    <record id="ir_cron_primetech_whatsapp_presence_cleanup" model="ir.cron">
+        <field name="name">WhatsApp : nettoyer l'historique de présence</field>
+        <field name="model_id" ref="model_primetech_whatsapp_presence_log"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_cleanup()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+</odoo>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="primetech_whatsapp_connect.WhatsAppQrField">
+        <div class="o_pt_wa_qr">
+            <div t-if="this.connectionState === 'connected'" class="o_pt_wa_qr_connected">
+                <span class="o_pt_wa_qr_ok">✓</span>
+                <div>
+                    <strong>WhatsApp est connecté</strong>
+                    <small>Les conversations sont disponibles dans WhatsApp &gt; Conversations.</small>
+                </div>
+            </div>
+            <div t-elif="this.state.error" class="o_pt_wa_qr_loading" role="alert">
+                <strong class="text-danger">Le connecteur WhatsApp ne répond pas</strong>
+                <small class="text-muted" t-esc="this.state.error"/>
+                <button class="btn btn-secondary btn-sm mt-2" t-on-click="() => this.retry()">Réessayer</button>
+            </div>
+            <div t-elif="this.isGenerating" class="o_pt_wa_qr_loading" role="status" aria-live="polite">
+                <span class="o_pt_wa_qr_spinner" aria-hidden="true"/>
+                <strong t-esc="this.loadingTitle"/>
+                <small t-if="!this.state.slow">Le connecteur WhatsApp prépare la connexion, cela peut prendre quelques secondes.</small>
+                <small t-else="" class="text-warning">Le connecteur répond mais WhatsApp n'a pas encore fourni de QR code. Réessayez ; si cela persiste, redémarrez le connecteur.</small>
+                <button t-if="this.state.slow" class="btn btn-secondary btn-sm mt-2" t-on-click="() => this.retry()">Réessayer</button>
+            </div>
+            <div t-elif="this.connectionState === 'waiting_qr'" class="o_pt_wa_qr_ready">
+                <img t-att-src="this.qrUrl" alt="QR code WhatsApp"/>
+                <ol>
+                    <li>Ouvrez WhatsApp sur le téléphone.</li>
+                    <li>Menu <strong>Appareils connectés</strong> &gt; <strong>Connecter un appareil</strong>.</li>
+                    <li>Scannez ce QR code.</li>
+                </ol>
+                <small>Le code se renouvelle automatiquement.</small>
+            </div>
+            <div t-else="" class="o_pt_wa_qr_idle">
+                <p>WhatsApp n'est pas connecté.</p>
+                <button class="btn btn-primary" t-on-click="() => this.connect()">Connecter WhatsApp</button>
+            </div>
+        </div>
+    </t>
+</templates>

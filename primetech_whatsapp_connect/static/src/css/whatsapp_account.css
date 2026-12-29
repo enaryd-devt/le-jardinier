@@ -1,0 +1,93 @@
+.o_form_view .o_field_widget.o_whatsapp_web_qr {
+    width: 360px;
+    max-width: 100%;
+}
+
+.o_form_view .o_whatsapp_web_qr img {
+    width: 360px !important;
+    height: 360px !important;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+.o_whatsapp_connection_panel {
+    border: 1px solid var(--border-color, #dee2e6);
+    border-radius: 12px;
+    padding: 1.25rem;
+    background: linear-gradient(135deg, #f7fbf9 0%, #ffffff 70%);
+}
+.o_whatsapp_connection_status { display: flex; align-items: center; gap: .65rem; font-weight: 500; }
+.o_whatsapp_connection_status .fa-spin { color: #0d6efd; }
+.o_whatsapp_connection_status .fa-check-circle, .o_whatsapp_connected_hint .fa-check-circle { color: #198754; }
+.o_whatsapp_connected_hint { margin-top: 1rem; padding: .75rem 1rem; border-radius: 8px; background: #e9f8ef; color: #146c43; }
+
+.o_pt_whatsapp_fab { position: fixed; right: 28px; bottom: 28px; z-index: 1050; width: 58px; height: 58px; border: 0; border-radius: 50%; background: #25d366; color: white; font-size: 30px; transition: transform .2s ease; }
+.o_pt_whatsapp_fab:hover { color: white; background: #1ebe5d; transform: scale(1.08); }
+.o_pt_whatsapp_fab_label { position: absolute; right: 8px; bottom: 4px; font-family: Arial, sans-serif; font-size: 13px; font-weight: 800; }
+.o_pt_whatsapp_panel { position: fixed; right: 28px; bottom: 98px; z-index: 1050; width: 340px; max-height: 460px; border-radius: 14px; overflow: hidden; background: white; }
+.o_pt_whatsapp_panel_header { display: flex; justify-content: space-between; align-items: center; padding: .85rem 1rem; background: #128c7e; color: white; font-weight: 600; }
+.o_pt_whatsapp_panel_body { max-height: 400px; overflow: auto; }
+.o_pt_whatsapp_conversation { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .8rem 1rem; border: 0; border-bottom: 1px solid #edf0f2; background: white; }
+.o_pt_whatsapp_conversation:hover { background: #f4fbf8; }
+.o_pt_whatsapp_conversation small { display: block; color: #6c757d; margin-top: .15rem; }
+.o_pt_whatsapp_avatar { display: inline-flex; justify-content: center; align-items: center; width: 36px; height: 36px; border-radius: 50%; background: #dcf8e8; color: #128c7e; }
+
+.o_pt_whatsapp_message_cards .o_kanban_renderer { display: flex; flex-direction: column; gap: .55rem; }
+.o_pt_whatsapp_message_cards .o_kanban_record { width: auto; min-height: auto; margin: 0; border: 0; background: transparent; box-shadow: none; }
+.o_pt_message { max-width: 72%; padding: .65rem .8rem; border-radius: 12px; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+.o_pt_message_outgoing { margin-left: auto; background: #dcf8e8; border-bottom-right-radius: 3px; }
+.o_pt_message_incoming { margin-right: auto; background: white; border-bottom-left-radius: 3px; }
+.o_pt_message_meta { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .35rem; font-size: .75rem; color: #6c757d; }
+.o_pt_whatsapp_composer { margin-top: 1rem; padding: .75rem; border: 1px solid #dce5e0; border-radius: 12px; background: #fff; }
+.o_pt_whatsapp_inbox .o_kanban_renderer { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: .75rem; }
+.o_pt_whatsapp_inbox .o_kanban_record { margin: 0; border-radius: 10px; border: 1px solid #e5e9ec; box-shadow: none; }
+.o_pt_inbox_card { display: flex; align-items: center; gap: .75rem; padding: .85rem; }
+.o_pt_inbox_card small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Zone de connexion : chargement, QR code, état connecté */
+.o_pt_wa_qr { width: 100%; }
+.o_pt_wa_qr_loading, .o_pt_wa_qr_idle, .o_pt_wa_qr_connected, .o_pt_wa_qr_ready {
+    display: flex; flex-direction: column; align-items: center; gap: .5rem;
+    padding: 1.5rem 1rem; border-radius: 12px; background: #f8faf9; text-align: center;
+}
+.o_pt_wa_qr_loading { min-height: 300px; justify-content: center; }
+.o_pt_wa_qr_loading small, .o_pt_wa_qr_ready small, .o_pt_wa_qr_connected small { color: #667085; max-width: 340px; }
+.o_pt_wa_qr_spinner {
+    width: 54px; height: 54px; margin-bottom: .5rem; border-radius: 50%;
+    border: 5px solid #d8f3e3; border-top-color: #25d366;
+    animation: o_pt_wa_spin .9s linear infinite;
+}
+@keyframes o_pt_wa_spin { to { transform: rotate(360deg); } }
+.o_pt_wa_qr_ready img { width: 300px; max-width: 100%; height: auto; image-rendering: pixelated; border-radius: 8px; background: #fff; padding: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+.o_pt_wa_qr_ready ol { margin: .5rem 0 0; padding-left: 1.2rem; text-align: left; font-size: .9rem; }
+.o_pt_wa_qr_connected { flex-direction: row; justify-content: center; text-align: left; background: #e9f8ef; }
+.o_pt_wa_qr_connected div { display: flex; flex-direction: column; }
+.o_pt_wa_qr_ok { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #25d366; color: #fff; font-size: 1.3rem; font-weight: 700; flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) { .o_pt_wa_qr_spinner { animation-duration: 2.5s; } }
+
+/* Assistant d'installation du connecteur */
+/* Odoo impose overflow: hidden aux actions : la page doit défiler elle-même. */
+.o_action.o_pt_wa_setup { overflow-y: auto !important; }
+.o_pt_wa_setup { height: 100%; min-height: 0; flex: 1 1 auto; padding: 24px 16px; background: var(--o-view-background-color, #f6f7f8); }
+.o_pt_wa_setup_card { box-sizing: border-box; width: 100%; max-width: 980px; margin: 0 auto 16px; padding: 20px 24px; background: var(--o-view-background-color, #fff); border: 1px solid var(--border-color, #e5e9ec); border-radius: 12px; }
+.o_pt_wa_setup_card h3 { font-size: 1.05rem; margin-bottom: .75rem; }
+.o_pt_wa_setup_head { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-top: 4px solid #25d366; }
+.o_pt_wa_setup_head h2 { margin-bottom: .25rem; }
+.o_pt_wa_setup_badge { padding: 6px 14px; border-radius: 20px; font-weight: 600; white-space: nowrap; }
+.o_pt_wa_setup_badge.o_ok { background: #d9f7e5; color: #0b7a3e; }
+.o_pt_wa_setup_badge.o_error { background: #fde2e2; color: #b42318; }
+.o_pt_wa_setup_title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.o_pt_wa_setup_checks { width: 100%; }
+.o_pt_wa_setup_checks td { padding: 8px 6px; border-top: 1px solid var(--border-color, #eef1f3); vertical-align: top; }
+.o_pt_wa_setup_checks td.o_icon { width: 32px; font-size: 20px; }
+.o_pt_wa_setup_checks .o_ok .o_icon { color: #12a150; }
+.o_pt_wa_setup_checks .o_warning .o_icon { color: #d18800; }
+.o_pt_wa_setup_checks .o_error .o_icon { color: #d92d20; }
+.o_pt_wa_setup_checks .o_info .o_icon { color: #2e90fa; }
+.o_pt_wa_setup_checks .o_fix { color: #b54708; }
+.o_pt_wa_setup_grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; margin-bottom: 12px; }
+.o_pt_wa_setup_grid label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.o_pt_wa_setup_grid label small, .o_pt_wa_setup_grid label input { font-weight: normal; }
+.o_pt_wa_setup_log { max-height: 340px; overflow: auto; background: #111b21; color: #d1d7db; padding: 12px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; }
+.o_pt_wa_setup_cmd { display: flex; gap: 8px; align-items: flex-start; background: #f0f2f5; border-radius: 8px; padding: 10px 12px; }
+.o_pt_wa_setup_cmd code { flex: 1; word-break: break-all; color: #111b21; }

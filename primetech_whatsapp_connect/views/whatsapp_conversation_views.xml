@@ -1,0 +1,16 @@
+<odoo>
+    <record id="primetech_whatsapp_conversation_view_list" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.conversation.list</field><field name="model">primetech.whatsapp.conversation</field>
+        <field name="arch" type="xml"><list><field name="name"/><field name="phone"/><field name="account_id"/><field name="last_message_at"/></list></field>
+    </record>
+    <record id="primetech_whatsapp_conversation_view_kanban" model="ir.ui.view">
+        <field name="name">primetech.whatsapp.conversation.kanban</field><field name="model">primetech.whatsapp.conversation</field>
+        <field name="arch" type="xml"><kanban class="o_pt_whatsapp_inbox" default_order="last_message_at desc"><field name="name"/><field name="phone"/><field name="account_id"/><field name="last_message_at"/><templates><t t-name="card"><div class="o_pt_inbox_card"><span class="o_pt_whatsapp_avatar"><i class="fa fa-user" title="Contact"/></span><div class="flex-grow-1 overflow-hidden"><strong><field name="name"/></strong><small><field name="phone"/></small></div><small class="text-muted"><field name="last_message_at"/></small></div></t></templates></kanban></field>
+    </record>
+    <!-- Interface de discussion (menu WhatsApp > Conversations) -->
+    <record id="primetech_whatsapp_inbox_action" model="ir.actions.client">
+        <field name="name">Conversations WhatsApp</field>
+        <field name="tag">primetech_whatsapp_inbox</field>
+    </record>
+    <record id="primetech_whatsapp_message_view_form" model="ir.ui.view"><field name="name">primetech.whatsapp.message.form</field><field name="model">primetech.whatsapp.message</field><field name="arch" type="xml"><form><header><button name="action_send_now" type="object" string="Envoyer maintenant" class="btn-primary" invisible="direction != 'outgoing'"/><button name="action_schedule" type="object" string="Planifier" invisible="direction != 'outgoing'"/></header><sheet><group><field name="conversation_id"/><field name="direction"/><field name="message_type"/><field name="scheduled_at"/><field name="body"/><field name="attachment_id"/><field name="related_document"/><field name="state" readonly="1"/><field name="error_message" readonly="1"/></group></sheet></form></field></record>
+</odoo>

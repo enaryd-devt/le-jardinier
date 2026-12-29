@@ -1,0 +1,774 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="primetech_whatsapp_connect.WhatsAppInbox">
+        <div class="o_action o_pt_wa_inbox">
+            <!-- Barre latérale : comptes et conversations -->
+            <aside class="o_pt_wa_sidebar" t-att-class="{ 'o_pt_wa_has_active': this.state.activeId }">
+                <div class="o_pt_wa_sidebar_head">
+                    <div class="o_pt_wa_title">
+                        <svg class="o_pt_wa_logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35M12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.89 9.88m8.41-18.3A11.81 11.81 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89 0-3.18-1.24-6.16-3.48-8.42"/></svg>
+                        <span>Conversations</span>
+                    </div>
+                    <div class="o_pt_wa_head_actions">
+                        <button class="btn btn-light btn-sm o_pt_wa_status_btn" t-att-class="{ 'o_pt_wa_status_new': this.state.statusUnseen }" title="Statuts" t-on-click="() => this.openStatuses()"><i class="fa" data-icon="radio_button_checked"/></button>
+                        <button class="btn btn-light btn-sm" title="Nouvelle discussion" t-att-disabled="!this.isConnected" t-on-click="() => this.toggleNew()"><i class="fa" data-icon="edit_square"/></button>
+                        <div class="o_pt_wa_menu_wrap">
+                            <button class="btn btn-light btn-sm" title="Menu" t-on-click.stop="() => this.state.sideMenu = !this.state.sideMenu"><i class="fa" data-icon="more_vert"/></button>
+                            <div t-if="this.state.sideMenu" class="o_pt_wa_menu" role="menu" t-on-click.stop="() => {}">
+                                <button type="button" role="menuitem" t-att-disabled="!this.isConnected" t-on-click="() => this.openNewGroup()"><i class="fa" data-icon="person_add"/> Nouveau groupe</button>
+                                <button type="button" role="menuitem" t-on-click="() => this.openStarred()"><i class="fa" data-icon="star"/> Messages importants</button>
+                                <button type="button" role="menuitem" t-on-click="() => this.openLabelManager()"><i class="fa" data-icon="label"/> Étiquettes</button>
+                                <button type="button" role="menuitem" t-on-click="() => this.openStatuses()"><i class="fa" data-icon="radio_button_checked"/> Statuts</button>
+                                <button t-if="this.account?.can_manage" type="button" role="menuitem" t-on-click="() => this.reconnectAccount()"><i class="fa" data-icon="qr_code_scanner"/> Reconnecter ce compte</button>
+                                <button type="button" role="menuitem" t-on-click="() => this.addAccount()"><i class="fa" data-icon="add_circle"/> Ajouter un compte WhatsApp</button>
+                            </div>
+                        </div>
+                        <button class="btn btn-light btn-sm" title="Synchroniser les discussions du téléphone" t-att-disabled="!this.isConnected or this.state.syncing" t-on-click="() => this.sync()"><i class="fa" data-icon="autorenew" t-att-class="{ 'fa-spin': this.state.syncing }"/></button>
+                    </div>
+                </div>
+
+                <div class="o_pt_wa_account" t-if="this.state.accounts.length">
+                    <select t-if="this.state.accounts.length > 1" class="form-select form-select-sm" t-on-change="(ev) => this.changeAccount(ev)">
+                        <t t-foreach="this.state.accounts" t-as="acc" t-key="acc.id">
+                            <option t-att-value="acc.id" t-att-selected="acc.id === this.state.accountId" t-esc="acc.name"/>
+                        </t>
+                    </select>
+                    <div t-else="" class="o_pt_wa_account_name" t-esc="this.account?.name"/>
+                    <span class="o_pt_wa_state" t-att-class="'o_pt_wa_state_' + (this.account?.receive_blocked ? 'blocked' : (this.account?.state or 'disconnected'))">
+                        <t t-if="this.account?.receive_blocked">Réception bloquée</t>
+                        <t t-elif="this.isConnected">Connecté</t>
+                        <t t-elif="this.account?.state === 'waiting_qr'">QR code à scanner</t>
+                        <t t-else="">Déconnecté</t>
+                    </span>
+                    <button t-if="this.account?.can_manage" type="button" class="btn btn-light btn-sm o_pt_wa_account_btn" title="Reconnecter ce compte (nouveau QR code)" t-on-click="() => this.isConnected ? this.reconnectAccount() : this.connectAccount()"><i class="fa" data-icon="qr_code_scanner"/></button>
+                    <button type="button" class="btn btn-light btn-sm o_pt_wa_account_btn" title="Ajouter un compte WhatsApp" t-on-click="() => this.addAccount()"><i class="fa" data-icon="add"/></button>
+                </div>
+                <!-- WhatsApp ne livre plus les messages à ce compte (constaté par le connecteur) : il faut le relier de nouveau. -->
+                <div t-if="this.account?.receive_blocked" class="o_pt_wa_blocked" role="alert">
+                    <i class="fa" data-icon="sync_problem"/>
+                    <div>
+                        <strong>Ce compte ne reçoit plus les messages.</strong>
+                        <span t-if="this.account.can_manage"> Reconnectez-le : un nouveau QR code est à scanner avec le téléphone du compte.</span>
+                        <span t-else=""> Prévenez <t t-esc="this.account.owner or 'un administrateur WhatsApp'"/>, qui peut le reconnecter.</span>
+                    </div>
+                    <button t-if="this.account.can_manage" type="button" class="btn btn-danger btn-sm" t-on-click="() => this.reconnectAccount()">Reconnecter</button>
+                </div>
+
+                <form t-if="this.state.showNew" class="o_pt_wa_new" t-on-submit="(ev) => this.startConversation(ev)">
+                    <input class="form-control form-control-sm" type="tel" placeholder="Numéro, ex. 237699410678" t-att-value="this.state.newPhone" t-on-input="(ev) => this.state.newPhone = ev.target.value" autofocus="autofocus"/>
+                    <button class="btn btn-primary btn-sm" type="submit">Ouvrir</button>
+                </form>
+
+                <div class="o_pt_wa_search">
+                    <i class="fa" data-icon="search"/>
+                    <input type="search" class="form-control form-control-sm" placeholder="Rechercher une conversation" t-att-value="this.state.search" t-on-input="(ev) => this.onSearchInput(ev)"/>
+                </div>
+
+                <div class="o_pt_wa_filters" role="tablist">
+                    <button type="button" t-att-class="{ 'active': this.state.filter === 'all' }" t-on-click="() => this.setFilter('all')">Toutes</button>
+                    <button type="button" t-att-class="{ 'active': this.state.filter === 'unread' }" t-on-click="() => this.setFilter('unread')">Non lues</button>
+                    <button type="button" t-att-class="{ 'active': this.state.filter === 'groups' }" t-on-click="() => this.setFilter('groups')">Groupes</button>
+                    <button type="button" t-att-class="{ 'active': this.state.filter === 'online' }" t-on-click="() => this.setFilter(this.state.filter === 'online' ? 'all' : 'online')"><span class="o_pt_wa_online_chip"/> En ligne</button>
+                    <button type="button" t-att-class="{ 'active': this.state.starred.open }" t-on-click="() => this.openStarred()"><i class="fa" data-icon="star"/> Importants</button>
+                    <button t-foreach="this.state.labels" t-as="label" t-key="label.id" type="button" t-att-class="{ 'active': this.state.filter === 'label:' + label.id }" t-on-click="() => this.setFilter(this.state.filter === 'label:' + label.id ? 'all' : 'label:' + label.id)">
+                        <span class="o_pt_wa_label_dot" t-att-style="'background:' + label.color"/> <t t-esc="label.name"/>
+                    </button>
+                </div>
+
+                <div class="o_pt_wa_list" t-ref="sidebar" t-on-scroll="(ev) => this.onSidebarScroll(ev)">
+                    <button t-if="this.state.showArchived or this.state.archivedCount" type="button" class="o_pt_wa_archived_link" t-on-click="() => this.toggleArchived()">
+                        <i class="fa" t-att-data-icon="this.state.showArchived ? 'arrow_back' : 'archive'"/>
+                        <span t-if="this.state.showArchived">Retour aux discussions</span>
+                        <span t-else="">Archivées</span>
+                        <small t-if="!this.state.showArchived" t-esc="this.state.archivedCount"/>
+                    </button>
+                    <div t-if="!this.state.accounts.length" class="o_pt_wa_empty_list">
+                        <p>Aucun compte WhatsApp n'est disponible.</p>
+                        <button class="btn btn-primary btn-sm" t-on-click="() => this.addAccount()">Ajouter mon compte WhatsApp</button>
+                    </div>
+                    <div t-elif="!this.isConnected and !this.state.conversations.length" class="o_pt_wa_empty_list">
+                        <p>Le compte WhatsApp n'est pas connecté.</p>
+                        <button t-if="this.account?.can_manage" class="btn btn-primary btn-sm" t-on-click="() => this.connectAccount()">Connecter le compte</button>
+                        <p t-else="" class="small">Seul <t t-esc="this.account?.owner or 'un administrateur WhatsApp'"/> peut le connecter.</p>
+                    </div>
+                    <div t-elif="!this.state.conversations.length" class="o_pt_wa_empty_list">
+                        <t t-if="this.state.syncing"><i class="fa fa-spin" data-icon="autorenew"/> Chargement des discussions…</t>
+                        <t t-elif="this.state.search">Aucune conversation ne correspond.</t>
+                        <t t-else="">Aucune conversation pour le moment.</t>
+                    </div>
+                    <t t-foreach="this.state.conversations" t-as="conversation" t-key="conversation.id">
+                        <button class="o_pt_wa_item" t-att-class="{ 'o_pt_wa_item_active': conversation.id === this.state.activeId, 'o_pt_wa_item_unread': conversation.unread_count }" t-on-click="() => this.openConversation(conversation.id)">
+                            <span class="o_pt_wa_avatar_wrap">
+                                <t t-call="primetech_whatsapp_connect.WhatsAppAvatar"/>
+                                <span t-if="conversation.presence and conversation.presence.online" class="o_pt_wa_online_dot" title="En ligne"/>
+                            </span>
+                            <span class="o_pt_wa_item_main">
+                                <span class="o_pt_wa_item_top">
+                                    <strong class="o_pt_wa_item_name" t-esc="conversation.name"/>
+                                    <span t-foreach="conversation.labels" t-as="label" t-key="label.id" class="o_pt_wa_label_dot" t-att-title="label.name" t-att-style="'background:' + label.color"/>
+                                    <i t-if="conversation.ephemeral" class="fa o_pt_wa_pin" data-icon="timer" title="Messages éphémères"/>
+                                    <i t-if="conversation.muted" class="fa o_pt_wa_pin" data-icon="volume_off" title="En sourdine"/>
+                                    <i t-if="conversation.pinned" class="fa o_pt_wa_pin" data-icon="push_pin" title="Épinglée"/>
+                                    <small class="o_pt_wa_item_date" t-esc="this.listDate(conversation.last_message_at)"/>
+                                </span>
+                                <span class="o_pt_wa_item_bottom">
+                                    <span class="o_pt_wa_item_preview" t-esc="conversation.preview or conversation.phone"/>
+                                    <span t-if="conversation.unread_count" class="o_pt_wa_badge" t-att-class="{ 'o_pt_wa_badge_muted': conversation.muted }" t-esc="conversation.unread_count"/>
+                                    <span t-elif="conversation.marked_unread" class="o_pt_wa_badge o_pt_wa_badge_dot" title="Marquée comme non lue"/>
+                                </span>
+                            </span>
+                        </button>
+                    </t>
+                    <div t-if="this.state.loadingOlderConversations" class="o_pt_wa_list_loading"><i class="fa fa-spin" data-icon="autorenew"/> Chargement des discussions antérieures…</div>
+                    <div t-elif="!this.state.conversationsHasMore and this.state.conversations.length" class="o_pt_wa_list_end">Toutes les discussions ont été chargées.</div>
+                </div>
+            </aside>
+
+            <!-- Fil de discussion -->
+            <section class="o_pt_wa_main" t-att-class="'o_pt_wa_theme_' + this.state.theme">
+                <t t-set="conversation" t-value="this.activeConversation"/>
+                <div t-if="!conversation" class="o_pt_wa_welcome">
+                    <div class="o_pt_wa_welcome_icon"><svg class="o_pt_wa_logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35M12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.89 9.88m8.41-18.3A11.81 11.81 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89 0-3.18-1.24-6.16-3.48-8.42"/></svg></div>
+                    <h3>WhatsApp dans Odoo</h3>
+                    <p t-if="this.isConnected">Sélectionnez une conversation pour afficher les messages et répondre.</p>
+                    <p t-else="">Connectez le compte WhatsApp pour charger ses conversations.</p>
+                </div>
+                <t t-else="">
+                    <header class="o_pt_wa_thread_head">
+                        <button class="btn btn-link o_pt_wa_back" title="Retour" t-on-click="() => this.state.activeId = false"><i class="fa" data-icon="arrow_back"/></button>
+                        <button type="button" class="o_pt_wa_head_avatar" title="Infos" t-on-click="() => this.openProfile()"><t t-call="primetech_whatsapp_connect.WhatsAppAvatar"/></button>
+                        <div class="o_pt_wa_thread_title" role="button" title="Afficher les infos" t-on-click="() => this.openProfile()">
+                            <strong t-esc="conversation.name"/>
+                            <small t-if="this.presenceLabel" class="o_pt_wa_presence" t-att-class="{ 'o_pt_wa_presence_typing': this.isTyping }" t-esc="this.presenceLabel"/>
+                            <small t-elif="!conversation.is_group">+<t t-esc="conversation.phone"/><t t-if="conversation.ephemeral"> · <i class="fa" data-icon="timer"/> éphémères</t></small>
+                            <small t-else="">Groupe · cliquez pour les infos<t t-if="conversation.ephemeral"> · <i class="fa" data-icon="timer"/></t></small>
+                        </div>
+                        <div class="o_pt_wa_thread_actions">
+                            <button class="btn btn-light btn-sm" t-att-class="{ 'active': this.state.chatSearch.open }" title="Rechercher dans la discussion" t-on-click="() => this.toggleChatSearch()"><i class="fa" data-icon="search"/></button>
+                            <button t-if="conversation.partner_id" class="btn btn-light btn-sm" title="Fiche contact" t-on-click="() => this.openPartner()"><i class="fa" data-icon="person"/><span class="d-none d-md-inline"> Contact</span></button>
+                            <div class="o_pt_wa_menu_wrap">
+                                <button class="btn btn-light btn-sm o_pt_wa_menu_btn" title="Plus d'options" t-on-click="(ev) => this.toggleMenu(ev)"><i class="fa" data-icon="more_vert"/></button>
+                                <div t-if="this.state.menuOpen" class="o_pt_wa_menu o_pt_wa_thread_menu" role="menu">
+                                    <button type="button" role="menuitem" t-on-click="() => this.openProfile()"><i class="fa" data-icon="info"/> <t t-esc="conversation.is_group ? 'Infos du groupe' : 'Infos du contact'"/></button>
+                                    <button t-if="conversation.partner_id" type="button" role="menuitem" t-on-click="() => this.openPartner()"><i class="fa" data-icon="person"/> Fiche contact</button>
+                                    <button type="button" role="menuitem" t-on-click="() => this.toggleChatSearch()"><i class="fa" data-icon="search"/> Rechercher</button>
+                                    <button type="button" role="menuitem" t-on-click="() => this.openStarred(conversation.id)"><i class="fa" data-icon="star"/> Messages importants</button>
+                                    <button t-if="conversation.pinned" type="button" role="menuitem" t-on-click="() => this.chatAction('unpin')"><i class="fa" data-icon="push_pin"/> Désépingler la discussion</button>
+                                    <button t-else="" type="button" role="menuitem" t-on-click="() => this.chatAction('pin')"><i class="fa" data-icon="push_pin"/> Épingler la discussion</button>
+                                    <button type="button" role="menuitem" t-on-click="() => this.chatAction('mark_unread')"><i class="fa" data-icon="chat_bubble"/> Marquer comme non lue</button>
+                                    <button t-if="conversation.archived" type="button" role="menuitem" t-on-click="() => this.chatAction('unarchive')"><i class="fa" data-icon="unarchive"/> Désarchiver</button>
+                                    <button t-else="" type="button" role="menuitem" t-on-click="() => this.chatAction('archive')"><i class="fa" data-icon="archive"/> Archiver la discussion</button>
+                                    <button type="button" role="menuitem" t-on-click="() => this.exportConversation()"><i class="fa" data-icon="download"/> Exporter la discussion</button>
+
+                                    <!-- Sous-menus déroulants : la liste reste courte -->
+                                    <button t-if="conversation.muted" type="button" role="menuitem" t-on-click="() => this.chatAction('unmute')"><i class="fa" data-icon="volume_up"/> Réactiver les notifications</button>
+                                    <t t-else="">
+                                        <button type="button" class="o_pt_wa_submenu_toggle" t-att-class="{ 'o_pt_wa_open': this.state.menuSection === 'mute' }" t-att-aria-expanded="this.state.menuSection === 'mute' ? 'true' : 'false'" t-on-click.stop="() => this.toggleMenuSection('mute')">
+                                            <i class="fa" data-icon="volume_off"/> Mettre en sourdine<i class="fa ms-auto o_pt_wa_chevron" data-icon="expand_more"/>
+                                        </button>
+                                        <div t-if="this.state.menuSection === 'mute'" class="o_pt_wa_submenu">
+                                            <button type="button" role="menuitem" t-on-click="() => this.chatAction('mute', '8h')">8 heures</button>
+                                            <button type="button" role="menuitem" t-on-click="() => this.chatAction('mute', '1w')">1 semaine</button>
+                                            <button type="button" role="menuitem" t-on-click="() => this.chatAction('mute', 'always')">Toujours</button>
+                                        </div>
+                                    </t>
+                                    <button type="button" class="o_pt_wa_submenu_toggle" t-att-class="{ 'o_pt_wa_open': this.state.menuSection === 'ephemeral' }" t-att-aria-expanded="this.state.menuSection === 'ephemeral' ? 'true' : 'false'" t-on-click.stop="() => this.toggleMenuSection('ephemeral')">
+                                        <i class="fa" data-icon="timer"/> Messages éphémères
+                                        <small class="ms-auto" t-esc="this.ephemeralLabel(conversation)"/><i class="fa o_pt_wa_chevron" data-icon="expand_more"/>
+                                    </button>
+                                    <div t-if="this.state.menuSection === 'ephemeral'" class="o_pt_wa_submenu">
+                                        <button t-foreach="this.ephemeralChoices" t-as="choice" t-key="choice.seconds" type="button" role="menuitemradio" t-att-disabled="!this.isConnected"
+                                                t-att-aria-checked="(conversation.ephemeral or 0) === choice.seconds" t-on-click="() => this.setEphemeral(choice.seconds)">
+                                            <t t-esc="choice.label"/><i t-if="(conversation.ephemeral or 0) === choice.seconds" class="fa ms-auto" data-icon="check"/>
+                                        </button>
+                                    </div>
+                                    <button type="button" class="o_pt_wa_submenu_toggle" t-att-class="{ 'o_pt_wa_open': this.state.menuSection === 'labels' }" t-att-aria-expanded="this.state.menuSection === 'labels' ? 'true' : 'false'" t-on-click.stop="() => this.toggleMenuSection('labels')">
+                                        <i class="fa" data-icon="label"/> Étiquettes
+                                        <small t-if="conversation.labels.length" class="ms-auto" t-esc="conversation.labels.length"/><i class="fa o_pt_wa_chevron" t-att-class="{ 'ms-auto': !conversation.labels.length }" data-icon="expand_more"/>
+                                    </button>
+                                    <div t-if="this.state.menuSection === 'labels'" class="o_pt_wa_submenu">
+                                        <button t-foreach="this.state.labels" t-as="label" t-key="label.id" type="button" role="menuitemcheckbox" t-on-click.stop="() => this.toggleLabel(label)">
+                                            <span class="o_pt_wa_label_dot" t-att-style="'background:' + label.color"/> <t t-esc="label.name"/><i t-if="this.hasLabel(conversation, label)" class="fa ms-auto" data-icon="check"/>
+                                        </button>
+                                        <button type="button" role="menuitem" t-on-click="() => this.openLabelManager()"><i class="fa" data-icon="edit"/> Gérer les étiquettes</button>
+                                    </div>
+                                    <button type="button" class="o_pt_wa_submenu_toggle" t-att-class="{ 'o_pt_wa_open': this.state.menuSection === 'theme' }" t-att-aria-expanded="this.state.menuSection === 'theme' ? 'true' : 'false'" t-on-click.stop="() => this.toggleMenuSection('theme')">
+                                        <i class="fa" data-icon="palette"/> Thème<i class="fa ms-auto o_pt_wa_chevron" data-icon="expand_more"/>
+                                    </button>
+                                    <div t-if="this.state.menuSection === 'theme'" class="o_pt_wa_submenu">
+                                        <button type="button" role="menuitemradio" t-att-aria-checked="this.state.theme === 'classic'" t-on-click="() => this.setTheme('classic')"><span class="o_pt_wa_swatch o_pt_wa_swatch_classic"/> WhatsApp classique<i t-if="this.state.theme === 'classic'" class="fa ms-auto" data-icon="check"/></button>
+                                        <button type="button" role="menuitemradio" t-att-aria-checked="this.state.theme === 'light'" t-on-click="() => this.setTheme('light')"><span class="o_pt_wa_swatch o_pt_wa_swatch_light"/> Clair<i t-if="this.state.theme === 'light'" class="fa ms-auto" data-icon="check"/></button>
+                                        <button type="button" role="menuitemradio" t-att-aria-checked="this.state.theme === 'dark'" t-on-click="() => this.setTheme('dark')"><span class="o_pt_wa_swatch o_pt_wa_swatch_dark"/> Sombre<i t-if="this.state.theme === 'dark'" class="fa ms-auto" data-icon="check"/></button>
+                                    </div>
+                                    <button t-if="conversation.is_group" type="button" role="menuitem" class="text-danger" t-att-disabled="!this.isConnected" t-on-click="() => this.leaveGroup()"><i class="fa" data-icon="logout"/> Quitter le groupe</button>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div t-if="this.state.chatSearch.open" class="o_pt_wa_chat_search">
+                        <div class="o_pt_wa_search">
+                            <i class="fa" data-icon="search"/>
+                            <input type="search" class="form-control form-control-sm" placeholder="Rechercher dans la discussion" t-ref="chatSearch"
+                                   t-att-value="this.state.chatSearch.query" t-on-input="(ev) => this.onChatSearchInput(ev)" t-on-keydown="(ev) => ev.key === 'Escape' and this.toggleChatSearch()"/>
+                            <button type="button" class="btn btn-link btn-sm" title="Fermer" t-on-click="() => this.toggleChatSearch()"><i class="fa" data-icon="close"/></button>
+                        </div>
+                        <div t-if="this.state.chatSearch.loading" class="o_pt_wa_chat_search_info"><i class="fa fa-spin" data-icon="autorenew"/> Recherche…</div>
+                        <div t-elif="this.state.chatSearch.query.length > 1 and !this.state.chatSearch.results.length" class="o_pt_wa_chat_search_info">Aucun message trouvé.</div>
+                        <div t-else="" class="o_pt_wa_chat_search_results">
+                            <button t-foreach="this.state.chatSearch.results" t-as="result" t-key="result.id" type="button" t-on-click="() => this.jumpToMessage(result.id)">
+                                <small t-esc="this.listDate(result.date)"/>
+                                <span t-esc="result.body"/>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="o_pt_wa_thread" t-ref="thread" t-on-scroll="(ev) => this.onThreadScroll(ev)">
+                        <div t-if="this.state.loadingMessages" class="o_pt_wa_loading"><i class="fa fa-spin" data-icon="autorenew"/> Chargement…</div>
+                        <div t-elif="this.state.loadingOlder or this.state.historyPending" class="o_pt_wa_loading"><i class="fa fa-spin" data-icon="autorenew"/> Chargement des messages antérieurs…</div>
+                        <div t-elif="!this.state.messages.length" class="o_pt_wa_loading">Aucun message dans cette conversation.</div>
+                        <t t-foreach="this.state.messages" t-as="message" t-key="message.id">
+                            <div t-if="this.isNewDay(message_index)" class="o_pt_wa_day"><span t-esc="this.dayLabel(message)"/></div>
+                            <div t-if="message.extra and message.extra.system" class="o_pt_wa_day o_pt_wa_system"><span><i class="fa" data-icon="timer"/> <t t-esc="message.body"/></span></div>
+                            <div t-else="" class="o_pt_wa_row" t-att-class="message.direction === 'outgoing' ? 'o_pt_wa_row_out' : 'o_pt_wa_row_in'">
+                                <t t-call="primetech_whatsapp_connect.WhatsAppBubble">
+                                    <t t-set="showAuthor" t-value="this.showAuthor(message_index)"/>
+                                </t>
+                                <div t-if="message.state !== 'scheduled'" class="o_pt_wa_msg_tools" t-att-class="{ 'o_pt_wa_msg_tools_open': this.state.menuFor === message.id or this.state.reactionFor === message.id }">
+                                    <button t-if="!message.revoked and this.isConnected" type="button" title="Réagir" t-on-click.stop="() => this.toggleReactionBar(message)"><i class="fa" data-icon="add_reaction"/></button>
+                                    <button type="button" title="Plus d'options" t-on-click.stop="() => this.toggleMessageMenu(message)"><i class="fa" data-icon="expand_more"/></button>
+                                </div>
+                                <div t-if="this.state.reactionFor === message.id" class="o_pt_wa_reaction_bar" t-on-click.stop="() => {}">
+                                    <button t-foreach="this.quickReactions" t-as="emoji" t-key="emoji" type="button" t-att-class="{ 'active': this.myReaction(message) === emoji }" t-on-click="() => this.react(message, emoji)" t-esc="emoji"/>
+                                </div>
+                                <div t-if="this.state.menuFor === message.id" class="o_pt_wa_menu o_pt_wa_msg_menu" role="menu" t-on-click.stop="() => {}">
+                                    <button t-if="!message.revoked and this.isConnected" type="button" role="menuitem" t-on-click="() => this.startReply(message)"><i class="fa" data-icon="reply"/> Répondre</button>
+                                    <button t-if="message.body and !message.revoked" type="button" role="menuitem" t-on-click="() => this.copyMessage(message)"><i class="fa" data-icon="content_copy"/> Copier</button>
+                                    <button t-if="!message.revoked and this.isConnected" type="button" role="menuitem" t-on-click="() => this.toggleReactionBar(message)"><i class="fa" data-icon="add_reaction"/> Réagir</button>
+                                    <button t-if="!message.revoked and this.isConnected" type="button" role="menuitem" t-on-click="() => this.openForward([message.id])"><i class="fa" data-icon="forward"/> Transférer</button>
+                                    <button t-if="!message.revoked" type="button" role="menuitem" t-on-click="() => this.toggleStar(message)"><i class="fa" data-icon="star"/> <t t-esc="message.starred ? 'Retirer des importants' : 'Marquer comme important'"/></button>
+                                    <button t-if="message.can_edit and this.isConnected" type="button" role="menuitem" t-on-click="() => this.startEdit(message)"><i class="fa" data-icon="edit"/> Modifier</button>
+                                    <button t-if="message.direction === 'outgoing'" type="button" role="menuitem" t-on-click="() => this.showInfo(message)"><i class="fa" data-icon="info"/> Infos du message</button>
+                                    <button type="button" role="menuitem" t-on-click="() => this.deleteForMe(message)"><i class="fa" data-icon="delete"/> Supprimer pour moi</button>
+                                    <button t-if="message.can_revoke and this.isConnected" type="button" role="menuitem" class="text-danger" t-on-click="() => this.revoke(message)"><i class="fa" data-icon="delete"/> Supprimer pour tout le monde</button>
+                                </div>
+                            </div>
+                        </t>
+                    </div>
+
+                    <footer class="o_pt_wa_composer">
+                        <div t-if="this.state.replyTo" class="o_pt_wa_reply_bar">
+                            <div class="o_pt_wa_quote o_pt_wa_quote_compose">
+                                <strong t-esc="this.state.replyTo.direction === 'outgoing' ? 'Vous' : (this.state.replyTo.author_name or conversation.name)"/>
+                                <span t-esc="this.replyPreview(this.state.replyTo)"/>
+                            </div>
+                            <button type="button" class="btn btn-link btn-sm" title="Annuler la réponse" t-on-click="() => this.cancelReply()"><i class="fa" data-icon="close"/></button>
+                        </div>
+                        <div t-if="this.state.editing" class="o_pt_wa_reply_bar o_pt_wa_edit_bar">
+                            <div class="o_pt_wa_quote o_pt_wa_quote_compose">
+                                <strong><i class="fa" data-icon="edit"/> Modifier le message</strong>
+                                <span t-esc="this.state.editing.body"/>
+                            </div>
+                            <button type="button" class="btn btn-link btn-sm" title="Annuler la modification" t-on-click="() => this.cancelEdit()"><i class="fa" data-icon="close"/></button>
+                        </div>
+                        <div t-if="this.state.files.length" class="o_pt_wa_files">
+                            <t t-foreach="this.state.files" t-as="file" t-key="file_index">
+                                <span class="o_pt_wa_file_chip">
+                                    <i class="fa" data-icon="attach_file"/>
+                                    <span t-esc="file.name"/>
+                                    <small t-esc="this.fileSize(file.size)"/>
+                                    <button class="btn btn-link btn-sm p-0" title="Retirer" t-on-click="() => this.removeFile(file_index)"><i class="fa" data-icon="close"/></button>
+                                </span>
+                            </t>
+                        </div>
+                        <div t-if="this.state.showSchedule" class="o_pt_wa_schedule">
+                            <i class="fa" data-icon="schedule"/>
+                            <span>Envoyer le</span>
+                            <input type="datetime-local" class="form-control form-control-sm" t-att-min="this.minScheduleAt" t-att-value="this.state.scheduleAt" t-on-input="(ev) => this.state.scheduleAt = ev.target.value"/>
+                            <button type="button" class="btn btn-link btn-sm" title="Envoyer maintenant" t-on-click="() => this.toggleSchedule()"><i class="fa" data-icon="close"/></button>
+                        </div>
+                        <div t-if="!this.isConnected" class="o_pt_wa_disconnected">
+                            <i class="fa" data-icon="warning"/> Le compte WhatsApp n'est pas connecté : l'envoi est indisponible.
+                        </div>
+                        <div t-if="this.state.recording" class="o_pt_wa_composer_row o_pt_wa_recording">
+                            <button class="btn btn-light o_pt_wa_attach" title="Annuler le vocal" t-att-disabled="this.state.recording.sending" t-on-click="() => this.cancelRecording()"><i class="fa" data-icon="delete"/></button>
+                            <div class="o_pt_wa_recording_bar">
+                                <span class="o_pt_wa_recording_dot"/>
+                                <span t-esc="this.voiceDuration(this.state.recording.seconds)"/>
+                                <span class="o_pt_wa_recording_label" t-esc="this.state.recording.sending ? 'Envoi du message vocal…' : 'Enregistrement en cours'"/>
+                            </div>
+                            <button class="btn btn-primary o_pt_wa_send" title="Envoyer le message vocal" t-att-disabled="this.state.recording.sending" t-on-click="() => this.stopRecording(true)">
+                                <i class="fa" t-att-class="{ 'fa-spin': this.state.recording.sending }" t-att-data-icon="this.state.recording.sending ? 'autorenew' : 'send'"/>
+                            </button>
+                        </div>
+                        <div t-if="this.state.stickers.open and !this.state.recording" class="o_pt_wa_sticker_panel">
+                            <div class="o_pt_wa_sticker_head">
+                                <strong>Autocollants</strong>
+                                <button type="button" class="btn btn-light btn-sm" t-att-disabled="this.state.stickers.sending" t-on-click="() => this.pickStickerImage()">
+                                    <i class="fa" data-icon="upload"/> Image de l'ordinateur
+                                </button>
+                                <input type="file" class="d-none" accept="image/*" t-ref="stickerFile" t-on-change="(ev) => this.onStickerImage(ev)"/>
+                            </div>
+                            <div t-if="this.state.stickers.loading" class="o_pt_wa_sticker_empty"><i class="fa fa-spin" data-icon="autorenew"/> Import des autocollants du compte WhatsApp…</div>
+                            <div t-elif="!this.state.stickers.list.length" class="o_pt_wa_sticker_empty">Aucun autocollant trouvé sur le compte WhatsApp connecté. Ses favoris et les autocollants de ses discussions apparaîtront ici ; vous pouvez aussi envoyer une image de l'ordinateur.</div>
+                            <div t-else="" class="o_pt_wa_sticker_grid">
+                                <button t-foreach="this.state.stickers.list" t-as="sticker" t-key="sticker.id" type="button" class="o_pt_wa_sticker_item"
+                                        title="Envoyer cet autocollant" t-att-disabled="this.state.stickers.sending" t-on-click="() => this.sendSticker(sticker)">
+                                    <img t-att-src="sticker.url" alt="Autocollant" loading="lazy"/>
+                                </button>
+                            </div>
+                        </div>
+                        <div t-if="this.state.mention.open and this.mentionResults.length" class="o_pt_wa_mentions" role="listbox">
+                            <button t-foreach="this.mentionResults" t-as="member" t-key="member.jid" type="button" role="option"
+                                    t-att-class="{ 'active': member_index === this.state.mention.index }" t-on-mousedown.prevent="() => this.pickMention(member)">
+                                <span class="o_pt_wa_contact_icon"><i class="fa" data-icon="person"/></span>
+                                <span class="o_pt_wa_contact_main"><strong t-esc="member.name"/><small t-if="member.phone" t-esc="'+' + member.phone"/></span>
+                            </button>
+                        </div>
+                        <div t-if="this.state.attachMenu" class="o_pt_wa_menu o_pt_wa_attach_menu" role="menu" t-on-click.stop="() => {}">
+                            <button type="button" role="menuitem" t-on-click="() => this.attachAction('file')"><i class="fa o_pt_wa_attach_doc" data-icon="description"/> Document</button>
+                            <button type="button" role="menuitem" t-on-click="() => this.attachAction('media')"><i class="fa o_pt_wa_attach_media" data-icon="image"/> Photos et vidéos</button>
+                            <button type="button" role="menuitem" t-on-click="() => this.attachAction('contact')"><i class="fa o_pt_wa_attach_contact" data-icon="person"/> Contact</button>
+                            <button type="button" role="menuitem" t-on-click="() => this.attachAction('poll')"><i class="fa o_pt_wa_attach_poll" data-icon="bar_chart"/> Sondage</button>
+                            <button type="button" role="menuitem" t-on-click="() => this.attachAction('location')"><i class="fa o_pt_wa_attach_location" data-icon="location_on"/> Position</button>
+                        </div>
+                        <div t-if="!this.state.recording" class="o_pt_wa_composer_row">
+                            <button class="btn btn-light o_pt_wa_attach" title="Emoji" t-ref="emoji" t-att-disabled="!this.isConnected"><i class="fa" data-icon="sentiment_satisfied"/></button>
+                            <button class="btn btn-light o_pt_wa_attach" t-att-class="{ 'o_pt_wa_schedule_on': this.state.stickers.open }" title="Autocollants" t-att-disabled="!this.isConnected" t-on-click="() => this.toggleStickers()"><i class="fa" data-icon="add_reaction"/></button>
+                            <button class="btn btn-light o_pt_wa_attach" t-att-class="{ 'o_pt_wa_schedule_on': this.state.attachMenu }" title="Joindre" t-att-disabled="!this.isConnected" t-on-click.stop="() => this.state.attachMenu = !this.state.attachMenu"><i class="fa" data-icon="add"/></button>
+                            <button class="btn btn-light o_pt_wa_attach" t-att-class="{ 'o_pt_wa_schedule_on': this.state.showSchedule }" title="Planifier l'envoi" t-att-disabled="!this.isConnected" t-on-click="() => this.toggleSchedule()"><i class="fa" data-icon="schedule"/></button>
+                            <input type="file" class="d-none" multiple="multiple" t-ref="file" t-on-change="(ev) => this.onFilesSelected(ev)"/>
+                            <input type="file" class="d-none" multiple="multiple" accept="image/*,video/*" t-ref="media" t-on-change="(ev) => this.onFilesSelected(ev)"/>
+                            <textarea class="form-control o_pt_wa_input" rows="1" placeholder="Écrire un message" t-ref="composer" t-att-disabled="!this.isConnected" t-att-value="this.state.composer" t-on-input="(ev) => this.onComposerInput(ev)" t-on-keydown="(ev) => this.onComposerKeydown(ev)"/>
+                            <button t-if="this.canRecordVoice and !this.state.showSchedule and !this.state.composer.trim() and !this.state.files.length"
+                                    class="btn btn-primary o_pt_wa_send o_pt_wa_mic" title="Enregistrer un message vocal" t-att-disabled="!this.isConnected" t-on-click="() => this.startRecording()">
+                                <i class="fa" data-icon="mic"/>
+                            </button>
+                            <button t-else="" class="btn btn-primary o_pt_wa_send" t-att-title="this.state.showSchedule ? 'Planifier' : 'Envoyer (Entrée)'" t-att-disabled="!this.isConnected or this.state.sending or (!this.state.composer.trim() and !this.state.files.length)" t-on-click="() => this.send()">
+                                <i class="fa" t-att-class="{ 'fa-spin': this.state.sending }" t-att-data-icon="this.state.sending ? 'autorenew' : 'send'"/>
+                            </button>
+                        </div>
+                    </footer>
+                </t>
+            </section>
+
+            <!-- Infos du contact / du groupe (panneau de droite, comme WhatsApp Web) -->
+            <aside t-if="this.state.profile.open and this.activeConversation" class="o_pt_wa_profile" t-att-class="'o_pt_wa_theme_' + this.state.theme">
+                <t t-set="profile" t-value="this.state.profile.data"/>
+                <t t-set="conversation" t-value="this.activeConversation"/>
+                <header class="o_pt_wa_profile_head">
+                    <button type="button" class="btn btn-link btn-sm" title="Fermer" t-on-click="() => this.closeProfile()"><i class="fa" data-icon="close"/></button>
+                    <strong t-if="this.state.profile.tab" t-esc="this.mediaTabLabel"/>
+                    <strong t-else="" t-esc="conversation.is_group ? 'Infos du groupe' : 'Infos du contact'"/>
+                </header>
+                <div t-if="this.state.profile.loading" class="o_pt_wa_chat_search_info"><i class="fa fa-spin" data-icon="autorenew"/> Chargement…</div>
+                <div t-elif="this.state.profile.tab" class="o_pt_wa_profile_body">
+                    <div class="o_pt_wa_filters o_pt_wa_media_tabs">
+                        <button type="button" t-att-class="{ 'active': this.state.profile.tab === 'media' }" t-on-click="() => this.openMediaTab('media')">Médias</button>
+                        <button type="button" t-att-class="{ 'active': this.state.profile.tab === 'documents' }" t-on-click="() => this.openMediaTab('documents')">Documents</button>
+                        <button type="button" t-att-class="{ 'active': this.state.profile.tab === 'links' }" t-on-click="() => this.openMediaTab('links')">Liens</button>
+                        <button type="button" class="ms-auto" t-on-click="() => this.state.profile.tab = false"><i class="fa" data-icon="arrow_back"/></button>
+                    </div>
+                    <div t-if="!this.state.profile.media.length" class="o_pt_wa_chat_search_info">Aucun élément.</div>
+                    <div t-elif="this.state.profile.tab === 'media'" class="o_pt_wa_media_grid">
+                        <button t-foreach="this.state.profile.media" t-as="item" t-key="item.id" type="button" t-on-click="() => this.openGalleryItem(item)">
+                            <img t-if="this.mediaKind(item) === 'image'" t-att-src="'/web/image/' + item.attachment.id + '/200x200'" alt="" loading="lazy"/>
+                            <span t-else="" class="o_pt_wa_media_video"><i class="fa" data-icon="play_arrow"/></span>
+                        </button>
+                    </div>
+                    <div t-else="" class="o_pt_wa_dialog_list">
+                        <t t-foreach="this.state.profile.media" t-as="item" t-key="item.id">
+                            <button t-if="this.state.profile.tab === 'documents'" type="button" class="o_pt_wa_starred_item" t-on-click="() => this.openGalleryItem(item)">
+                                <small t-esc="this.listDate(item.date)"/>
+                                <span><i class="fa" data-icon="description"/> <t t-esc="item.attachment.name"/></span>
+                            </button>
+                            <button t-else="" type="button" class="o_pt_wa_starred_item" t-on-click="() => this.closeProfileAndJump(item.id)">
+                                <small t-esc="this.listDate(item.date)"/>
+                                <span t-out="this.formatBody(item)"/>
+                            </button>
+                        </t>
+                    </div>
+                </div>
+                <div t-elif="profile" class="o_pt_wa_profile_body">
+                    <section class="o_pt_wa_profile_card">
+                        <img t-if="profile.picture" class="o_pt_wa_profile_photo" t-att-src="profile.picture" alt="" referrerpolicy="no-referrer"/>
+                        <span t-else="" class="o_pt_wa_profile_photo"><t t-call="primetech_whatsapp_connect.WhatsAppAvatar"/></span>
+                        <div t-if="this.state.profile.editSubject" class="o_pt_wa_inline_edit">
+                            <input class="form-control form-control-sm" maxlength="100" t-att-value="this.state.profile.subject" t-on-input="(ev) => this.state.profile.subject = ev.target.value"/>
+                            <button type="button" class="btn btn-primary btn-sm" t-on-click="() => this.groupAction('subject', this.state.profile.subject)">OK</button>
+                        </div>
+                        <h4 t-else="">
+                            <t t-esc="profile.subject or conversation.name"/>
+                            <button t-if="profile.group and profile.admin" type="button" class="btn btn-link btn-sm" title="Modifier le nom" t-on-click="() => this.editSubject()"><i class="fa" data-icon="edit"/></button>
+                        </h4>
+                        <small t-if="conversation.is_group">Groupe<t t-if="profile.participants"> · <t t-esc="profile.participants.length"/> participants</t></small>
+                        <small t-else="">+<t t-esc="conversation.phone"/></small>
+                        <div t-if="profile.error" class="o_pt_wa_media_missing"><i class="fa" data-icon="warning"/> <t t-esc="profile.error"/></div>
+                    </section>
+                    <section t-if="profile.group" class="o_pt_wa_profile_section">
+                        <div class="o_pt_wa_profile_label">Description
+                            <button t-if="profile.admin or !profile.restrict" type="button" class="btn btn-link btn-sm" title="Modifier" t-on-click="() => this.editDescription()"><i class="fa" data-icon="edit"/></button>
+                        </div>
+                        <div t-if="this.state.profile.editDescription" class="o_pt_wa_inline_edit">
+                            <textarea class="form-control form-control-sm" rows="3" t-att-value="this.state.profile.description" t-on-input="(ev) => this.state.profile.description = ev.target.value"/>
+                            <button type="button" class="btn btn-primary btn-sm" t-on-click="() => this.groupAction('description', this.state.profile.description)">OK</button>
+                        </div>
+                        <div t-else="" class="o_pt_wa_profile_text" t-esc="profile.description or 'Aucune description'"/>
+                        <small t-if="profile.creation">Créé le <t t-esc="this.infoDate(this.unixToSql(profile.creation))"/></small>
+                    </section>
+                    <section t-elif="profile.about or profile.business" class="o_pt_wa_profile_section">
+                        <div class="o_pt_wa_profile_label">Infos</div>
+                        <div class="o_pt_wa_profile_text" t-esc="profile.about"/>
+                        <t t-if="profile.business">
+                            <div class="o_pt_wa_profile_label mt-2">Compte professionnel</div>
+                            <div t-if="profile.business.category" class="o_pt_wa_profile_text" t-esc="profile.business.category"/>
+                            <div t-if="profile.business.description" class="o_pt_wa_profile_text" t-esc="profile.business.description"/>
+                            <div t-if="profile.business.address" class="o_pt_wa_profile_text"><i class="fa" data-icon="location_on"/> <t t-esc="profile.business.address"/></div>
+                            <div t-if="profile.business.email" class="o_pt_wa_profile_text"><i class="fa" data-icon="mail"/> <t t-esc="profile.business.email"/></div>
+                            <div t-if="profile.business.website" class="o_pt_wa_profile_text"><i class="fa" data-icon="link"/> <t t-esc="profile.business.website"/></div>
+                        </t>
+                    </section>
+                    <section t-if="!conversation.is_group and this.state.profile.presenceInfo" class="o_pt_wa_profile_section">
+                        <t t-set="presenceInfo" t-value="this.state.profile.presenceInfo"/>
+                        <div class="o_pt_wa_profile_label">Présence
+                            <label class="o_pt_wa_check mb-0"><input type="checkbox" t-att-checked="presenceInfo.presence.tracked" t-on-change="(ev) => this.togglePresenceTracking(ev.target.checked)"/> Suivre la présence</label>
+                        </div>
+                        <div class="o_pt_wa_profile_row">
+                            <span class="o_pt_wa_online_chip" t-att-class="{ 'o_pt_wa_offline_chip': !presenceInfo.presence.online }"/>
+                            <strong t-esc="presenceInfo.presence.online ? 'En ligne' : 'Hors ligne'"/>
+                            <small class="ms-auto" t-if="presenceInfo.presence.online and presenceInfo.presence.since" t-esc="'depuis ' + this.shortTime(presenceInfo.presence.since)"/>
+                            <small class="ms-auto" t-elif="presenceInfo.presence.last_seen" t-esc="this.seenLabel(this.parseUtcDate(presenceInfo.presence.last_seen))"/>
+                        </div>
+                        <div t-if="!presenceInfo.account_tracking" class="o_pt_wa_media_missing">
+                            <i class="fa" data-icon="info"/> Le suivi de présence n'est pas activé sur ce compte WhatsApp.
+                            <button t-if="presenceInfo.can_configure" type="button" class="btn btn-link btn-sm p-0" t-on-click="() => this.enableAccountPresence()">Activer</button>
+                        </div>
+                        <t t-elif="presenceInfo.presence.tracked">
+                            <div class="o_pt_wa_presence_stats">
+                                <span><strong t-esc="this.formatMinutes(presenceInfo.today_minutes)"/><small>en ligne aujourd'hui</small></span>
+                                <span><strong t-esc="this.formatMinutes(presenceInfo.week_minutes)"/><small>sur 7 jours</small></span>
+                            </div>
+                            <div t-if="!presenceInfo.sessions.length" class="text-muted small">Aucune connexion enregistrée pour l'instant. Si ce contact masque sa présence (confidentialité WhatsApp), rien n'apparaîtra.</div>
+                            <div t-foreach="presenceInfo.sessions" t-as="session" t-key="session_index" class="o_pt_wa_presence_session">
+                                <span t-esc="this.sessionLabel(session)"/>
+                                <small t-esc="session.end ? this.formatMinutes(session.minutes) : 'en cours'"/>
+                            </div>
+                        </t>
+                        <div t-else="" class="text-muted small">Cochez « Suivre la présence » pour enregistrer quand ce contact est en ligne.</div>
+                    </section>
+                    <section t-if="profile.partner" class="o_pt_wa_profile_section">
+                        <div class="o_pt_wa_profile_label">Contact Odoo</div>
+                        <button type="button" class="o_pt_wa_profile_row" t-on-click="() => this.openPartner()"><i class="fa" data-icon="person"/> <t t-esc="profile.partner.name"/><small class="ms-auto" t-esc="profile.partner.email"/></button>
+                    </section>
+                    <section class="o_pt_wa_profile_section">
+                        <button type="button" class="o_pt_wa_profile_row" t-on-click="() => this.openMediaTab('media')">
+                            <i class="fa" data-icon="image"/> Médias, liens et documents
+                            <small class="ms-auto" t-esc="profile.media_count + profile.document_count + profile.link_count"/>
+                        </button>
+                        <button type="button" class="o_pt_wa_profile_row" t-on-click="() => this.openStarred(conversation.id)">
+                            <i class="fa" data-icon="star"/> Messages importants <small class="ms-auto" t-esc="profile.starred_count"/>
+                        </button>
+                        <div class="o_pt_wa_profile_row">
+                            <i class="fa" data-icon="timer"/> Messages éphémères
+                            <select class="form-select form-select-sm ms-auto w-auto" t-att-disabled="!this.isConnected or (profile.group and profile.restrict and !profile.admin)" t-on-change="(ev) => this.setEphemeral(Number(ev.target.value))">
+                                <option t-foreach="this.ephemeralChoices" t-as="choice" t-key="choice.seconds" t-att-value="choice.seconds" t-att-selected="(conversation.ephemeral or 0) === choice.seconds" t-esc="choice.label"/>
+                            </select>
+                        </div>
+                        <div class="o_pt_wa_profile_row o_pt_wa_profile_labels">
+                            <i class="fa" data-icon="label"/>
+                            <span t-if="!conversation.labels.length" class="text-muted">Aucune étiquette</span>
+                            <span t-foreach="conversation.labels" t-as="label" t-key="label.id" class="o_pt_wa_label_chip" t-att-style="'background:' + label.color" t-esc="label.name"/>
+                            <button type="button" class="btn btn-link btn-sm ms-auto" t-on-click="(ev) => this.toggleMenu(ev)">Modifier</button>
+                        </div>
+                    </section>
+                    <section t-if="profile.group and profile.admin" class="o_pt_wa_profile_section">
+                        <div class="o_pt_wa_profile_label">Paramètres du groupe</div>
+                        <label class="o_pt_wa_profile_row"><input type="checkbox" t-att-checked="profile.announce" t-on-change="(ev) => this.groupAction('announce', ev.target.checked)"/> Seuls les administrateurs peuvent envoyer des messages</label>
+                        <label class="o_pt_wa_profile_row"><input type="checkbox" t-att-checked="profile.restrict" t-on-change="(ev) => this.groupAction('restrict', ev.target.checked)"/> Seuls les administrateurs peuvent modifier les infos du groupe</label>
+                        <div t-if="profile.invite" class="o_pt_wa_profile_row">
+                            <i class="fa" data-icon="link"/> <span class="o_pt_wa_invite" t-esc="profile.invite"/>
+                            <button type="button" class="btn btn-link btn-sm" title="Copier le lien" t-on-click="() => this.copyText(profile.invite)"><i class="fa" data-icon="content_copy"/></button>
+                            <button type="button" class="btn btn-link btn-sm" title="Réinitialiser le lien" t-on-click="() => this.groupAction('invite_reset')"><i class="fa" data-icon="autorenew"/></button>
+                        </div>
+                    </section>
+                    <section t-if="profile.group" class="o_pt_wa_profile_section">
+                        <div class="o_pt_wa_profile_label"><t t-esc="(profile.participants or []).length"/> participants</div>
+                        <form t-if="profile.admin" class="o_pt_wa_inline_edit" t-on-submit.prevent="() => this.addParticipant()">
+                            <input class="form-control form-control-sm" type="tel" placeholder="Ajouter : numéro, ex. 237699410678" t-att-value="this.state.profile.newMember" t-on-input="(ev) => this.state.profile.newMember = ev.target.value"/>
+                            <button type="submit" class="btn btn-primary btn-sm" title="Ajouter"><i class="fa" data-icon="person_add"/></button>
+                        </form>
+                        <div t-foreach="profile.participants or []" t-as="member" t-key="member.id" class="o_pt_wa_member">
+                            <span class="o_pt_wa_contact_icon"><i class="fa" data-icon="person"/></span>
+                            <span class="o_pt_wa_contact_main">
+                                <strong t-esc="member.name"/>
+                                <small t-if="member.phone and !member.me" t-esc="'+' + member.phone"/>
+                            </span>
+                            <span t-if="member.admin" class="o_pt_wa_admin_badge" t-esc="member.admin === 'superadmin' ? 'Créateur' : 'Admin'"/>
+                            <div t-if="!member.me" class="o_pt_wa_menu_wrap">
+                                <button type="button" class="btn btn-link btn-sm" title="Options" t-on-click.stop="() => this.state.profile.memberMenu = this.state.profile.memberMenu === member.id ? false : member.id"><i class="fa" data-icon="expand_more"/></button>
+                                <div t-if="this.state.profile.memberMenu === member.id" class="o_pt_wa_menu" role="menu" t-on-click.stop="() => {}">
+                                    <button t-if="member.phone" type="button" role="menuitem" t-on-click="() => this.messageMember(member)"><i class="fa" data-icon="chat"/> Envoyer un message</button>
+                                    <t t-if="profile.admin">
+                                        <button t-if="!member.admin" type="button" role="menuitem" t-on-click="() => this.groupAction('promote', false, [member.jid])"><i class="fa" data-icon="star"/> Nommer administrateur</button>
+                                        <button t-elif="member.admin !== 'superadmin'" type="button" role="menuitem" t-on-click="() => this.groupAction('demote', false, [member.jid])"><i class="fa" data-icon="star"/> Retirer des administrateurs</button>
+                                        <button type="button" role="menuitem" class="text-danger" t-on-click="() => this.removeParticipant(member)"><i class="fa" data-icon="person_remove"/> Retirer du groupe</button>
+                                    </t>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="o_pt_wa_profile_section o_pt_wa_profile_danger">
+                        <button t-if="conversation.is_group and profile.member !== false" type="button" class="o_pt_wa_profile_row text-danger" t-att-disabled="!this.isConnected" t-on-click="() => this.leaveGroup()"><i class="fa" data-icon="logout"/> Quitter le groupe</button>
+                        <button t-if="!conversation.is_group" type="button" class="o_pt_wa_profile_row text-danger" t-att-disabled="!this.isConnected" t-on-click="() => this.toggleBlock()"><i class="fa" data-icon="block"/> <t t-esc="profile.blocked ? 'Débloquer' : 'Bloquer'"/> <t t-esc="conversation.name"/></button>
+                    </section>
+                </div>
+            </aside>
+
+            <!-- Sondage -->
+            <div t-if="this.state.poll.open" class="o_pt_wa_overlay" t-on-click.self="() => this.state.poll.open = false">
+                <form class="o_pt_wa_dialog" role="dialog" aria-label="Créer un sondage" t-on-submit.prevent="() => this.sendPoll()">
+                    <header><strong><i class="fa" data-icon="bar_chart"/> Créer un sondage</strong><button type="button" class="btn btn-link btn-sm" t-on-click="() => this.state.poll.open = false"><i class="fa" data-icon="close"/></button></header>
+                    <div class="o_pt_wa_dialog_form">
+                        <label>Question</label>
+                        <input class="form-control" maxlength="255" placeholder="Posez une question" t-att-value="this.state.poll.name" t-on-input="(ev) => this.state.poll.name = ev.target.value"/>
+                        <label>Options</label>
+                        <div t-foreach="this.state.poll.options" t-as="option" t-key="option_index" class="o_pt_wa_inline_edit">
+                            <input class="form-control form-control-sm" maxlength="100" t-att-placeholder="'Option ' + (option_index + 1)" t-att-value="option" t-on-input="(ev) => this.setPollOption(option_index, ev.target.value)"/>
+                            <button t-if="this.state.poll.options.length > 2" type="button" class="btn btn-link btn-sm" title="Retirer" t-on-click="() => this.state.poll.options.splice(option_index, 1)"><i class="fa" data-icon="close"/></button>
+                        </div>
+                        <label class="o_pt_wa_check"><input type="checkbox" t-att-checked="this.state.poll.multiple" t-on-change="(ev) => this.state.poll.multiple = ev.target.checked"/> Autoriser plusieurs réponses</label>
+                    </div>
+                    <footer>
+                        <span t-esc="this.state.poll.options.filter((o) => o.trim()).length + ' option(s) sur 12'"/>
+                        <button type="submit" class="btn btn-primary btn-sm" t-att-disabled="this.state.poll.sending"><i class="fa" data-icon="send"/> Envoyer</button>
+                    </footer>
+                </form>
+            </div>
+
+            <!-- Votes d'un sondage -->
+            <div t-if="this.state.pollVotes" class="o_pt_wa_overlay" t-on-click.self="() => this.state.pollVotes = false">
+                <div class="o_pt_wa_dialog o_pt_wa_dialog_small" role="dialog" aria-label="Votes du sondage">
+                    <header><strong t-esc="this.state.pollVotes.name"/><button type="button" class="btn btn-link btn-sm" t-on-click="() => this.state.pollVotes = false"><i class="fa" data-icon="close"/></button></header>
+                    <div class="o_pt_wa_dialog_list">
+                        <div t-foreach="this.state.pollVotes.options" t-as="option" t-key="option.name" class="o_pt_wa_poll_detail">
+                            <div class="o_pt_wa_poll_row"><strong t-esc="option.name"/><small t-esc="option.count + ' vote(s)'"/></div>
+                            <small t-if="option.voters.length" t-esc="option.voters.join(', ')"/>
+                            <small t-else="" class="text-muted">Aucun vote</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Partager des contacts -->
+            <div t-if="this.state.contactPick.open" class="o_pt_wa_overlay" t-on-click.self="() => this.state.contactPick.open = false">
+                <div class="o_pt_wa_dialog" role="dialog" aria-label="Partager un contact">
+                    <header><strong><i class="fa" data-icon="person"/> Partager des contacts</strong><button type="button" class="btn btn-link btn-sm" t-on-click="() => this.state.contactPick.open = false"><i class="fa" data-icon="close"/></button></header>
+                    <div class="o_pt_wa_search"><i class="fa" data-icon="search"/><input type="search" class="form-control form-control-sm" placeholder="Rechercher un contact Odoo" t-att-value="this.state.contactPick.query" t-on-input="(ev) => this.searchContacts(ev.target.value)"/></div>
+                    <div class="o_pt_wa_dialog_list">
+                        <label t-foreach="this.state.contactPick.results" t-as="partner" t-key="partner.id" class="o_pt_wa_dialog_item">
+                            <input type="checkbox" t-att-checked="this.isContactPicked(partner)" t-on-change="() => this.toggleContactPick(partner)"/>
+                            <span class="o_pt_wa_contact_main"><strong t-esc="partner.name"/><small t-esc="partner.phone"/></span>
+                        </label>
+                        <div t-if="!this.state.contactPick.results.length" class="o_pt_wa_chat_search_info">Aucun contact avec un numéro de téléphone.</div>
+                    </div>
+                    <footer>
+                        <span t-esc="this.state.contactPick.selected.length + ' sélectionné(s)'"/>
+                        <button type="button" class="btn btn-primary btn-sm" t-att-disabled="!this.state.contactPick.selected.length or this.state.contactPick.sending" t-on-click="() => this.sendContacts()"><i class="fa" data-icon="send"/> Envoyer</button>
+                    </footer>
+                </div>
+            </div>
+
+            <!-- Envoyer une position -->
+            <div t-if="this.state.location.open" class="o_pt_wa_overlay" t-on-click.self="() => this.state.location.open = false">
+                <form class="o_pt_wa_dialog o_pt_wa_dialog_small" role="dialog" aria-label="Envoyer une position" t-on-submit.prevent="() => this.sendLocation()">
+                    <header><strong><i class="fa" data-icon="location_on"/> Envoyer une position</strong><button type="button" class="btn btn-link btn-sm" t-on-click="() => this.state.location.open = false"><i class="fa" data-icon="close"/></button></header>
+                    <div class="o_pt_wa_dialog_form">
+                        <button type="button" class="btn btn-light btn-sm" t-att-disabled="this.state.location.locating" t-on-click="() => this.locateMe()">
+                            <i class="fa" t-att-class="{ 'fa-spin': this.state.location.locating }" t-att-data-icon="this.state.location.locating ? 'autorenew' : 'my_location'"/> Utiliser ma position actuelle
+                        </button>
+                        <div class="o_pt_wa_inline_edit">
+                            <input class="form-control form-control-sm" placeholder="Latitude" t-att-value="this.state.location.lat" t-on-input="(ev) => this.state.location.lat = ev.target.value"/>
+                            <input class="form-control form-control-sm" placeholder="Longitude" t-att-value="this.state.location.lng" t-on-input="(ev) => this.state.location.lng = ev.target.value"/>
+                        </div>
+                        <input class="form-control form-control-sm" placeholder="Nom du lieu (facultatif)" t-att-value="this.state.location.name" t-on-input="(ev) => this.state.location.name = ev.target.value"/>
+                        <input class="form-control form-control-sm" placeholder="Adresse (facultatif)" t-att-value="this.state.location.address" t-on-input="(ev) => this.state.location.address = ev.target.value"/>
+                        <a t-if="this.state.location.lat and this.state.location.lng" t-att-href="this.mapUrl(this.state.location)" target="_blank" rel="noopener noreferrer"><i class="fa" data-icon="map"/> Vérifier sur la carte</a>
+                    </div>
+                    <footer>
+                        <span/>
+                        <button type="submit" class="btn btn-primary btn-sm" t-att-disabled="this.state.location.sending or !this.state.location.lat or !this.state.location.lng"><i class="fa" data-icon="send"/> Envoyer</button>
+                    </footer>
+                </form>
+            </div>
+
+            <!-- Nouveau groupe -->
+            <div t-if="this.state.newGroup.open" class="o_pt_wa_overlay" t-on-click.self="() => this.state.newGroup.open = false">
+                <form class="o_pt_wa_dialog" role="dialog" aria-label="Nouveau groupe" t-on-submit.prevent="() => this.createGroup()">
+                    <header><strong><i class="fa" data-icon="person_add"/> Nouveau groupe</strong><button type="button" class="btn btn-link btn-sm" t-on-click="() => this.state.newGroup.open = false"><i class="fa" data-icon="close"/></button></header>
+                    <div class="o_pt_wa_dialog_form">
+                        <input class="form-control" maxlength="100" placeholder="Nom du groupe" t-att-value="this.state.newGroup.subject" t-on-input="(ev) => this.state.newGroup.subject = ev.target.value"/>
+                    </div>
+                    <div class="o_pt_wa_search"><i class="fa" data-icon="search"/><input type="search" class="form-control form-control-sm" placeholder="Ajouter des participants" t-att-value="this.state.newGroup.query" t-on-input="(ev) => this.state.newGroup.query = ev.target.value"/></div>
+                    <div class="o_pt_wa_dialog_list">
+                        <label t-foreach="this.newGroupTargets" t-as="target" t-key="target.id" class="o_pt_wa_dialog_item">
+                            <input type="checkbox" t-att-checked="this.state.newGroup.selected.includes(target.phone)" t-on-change="() => this.toggleNewGroupMember(target.phone)"/>
+                            <t t-set="conversation" t-value="target"/>
+                            <t t-call="primetech_whatsapp_connect.WhatsAppAvatar"/>
+                            <span t-esc="target.name"/>
+                        </label>
+                    </div>
+                    <footer>
+                        <span t-esc="this.state.newGroup.selected.length + ' participant(s)'"/>
+                        <button type="submit" class="btn btn-primary btn-sm" t-att-disabled="this.state.newGroup.sending or !this.state.newGroup.subject.trim() or !this.state.newGroup.selected.length"><i class="fa" data-icon="check"/> Créer</button>
+                    </footer>
+                </form>
+            </div>
+
+            <!-- Étiquettes -->
+            <div t-if="this.state.labelManager.open" class="o_pt_wa_overlay" t-on-click.self="() => this.state.labelManager.open = false">
+                <div class="o_pt_wa_dialog o_pt_wa_dialog_small" role="dialog" aria-label="Étiquettes">
+                    <header><strong><i class="fa" data-icon="label"/> Étiquettes</strong><button type="button" class="btn btn-link btn-sm" t-on-click="() => this.state.labelManager.open = false"><i class="fa" data-icon="close"/></button></header>
+                    <div class="o_pt_wa_dialog_list">
+                        <div t-foreach="this.state.labels" t-as="label" t-key="label.id" class="o_pt_wa_member">
+                            <span class="o_pt_wa_label_dot o_pt_wa_label_dot_lg" t-att-style="'background:' + label.color"/>
+                            <span class="o_pt_wa_contact_main"><strong t-esc="label.name"/><small t-esc="label.count + ' discussion(s)'"/></span>
+                            <button type="button" class="btn btn-link btn-sm" title="Modifier" t-on-click="() => this.editLabel(label)"><i class="fa" data-icon="edit"/></button>
+                            <button type="button" class="btn btn-link btn-sm text-danger" title="Supprimer" t-on-click="() => this.deleteLabel(label)"><i class="fa" data-icon="delete"/></button>
+                        </div>
+                        <div t-if="!this.state.labels.length" class="o_pt_wa_chat_search_info">Aucune étiquette. Les étiquettes de WhatsApp Business apparaissent ici après la synchronisation.</div>
+                    </div>
+                    <form class="o_pt_wa_dialog_form" t-on-submit.prevent="() => this.saveLabel()">
+                        <label t-esc="this.state.labelManager.id ? 'Modifier l’étiquette' : 'Nouvelle étiquette'"/>
+                        <input class="form-control form-control-sm" maxlength="40" placeholder="Nom de l'étiquette" t-att-value="this.state.labelManager.name" t-on-input="(ev) => this.state.labelManager.name = ev.target.value"/>
+                        <div class="o_pt_wa_colors">
+                            <button t-foreach="this.labelColors" t-as="color" t-key="color_index" type="button" t-att-class="{ 'active': this.state.labelManager.color === color_index }"
+                                    t-att-style="'background:' + color" t-att-title="'Couleur ' + (color_index + 1)" t-on-click="() => this.state.labelManager.color = color_index"/>
+                        </div>
+                        <div class="o_pt_wa_inline_edit">
+                            <button t-if="this.state.labelManager.id" type="button" class="btn btn-light btn-sm" t-on-click="() => this.editLabel(false)">Annuler</button>
+                            <button type="submit" class="btn btn-primary btn-sm ms-auto" t-att-disabled="!this.state.labelManager.name.trim()"><i class="fa" data-icon="check"/> Enregistrer</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Statuts -->
+            <div t-if="this.state.statuses.open" class="o_pt_wa_overlay o_pt_wa_status_overlay">
+                <div class="o_pt_wa_status_screen">
+                    <aside class="o_pt_wa_status_list">
+                        <header><strong>Statuts</strong><button type="button" class="btn btn-link btn-sm" title="Fermer" t-on-click="() => this.closeStatuses()"><i class="fa" data-icon="close"/></button></header>
+                        <button type="button" class="o_pt_wa_status_item" t-on-click="() => this.state.statuses.data.mine.length ? this.viewStatus('me', 0) : this.openStatusComposer()">
+                            <span class="o_pt_wa_status_ring" t-att-class="{ 'o_pt_wa_status_ring_seen': !this.state.statuses.data.mine.length }"><i class="fa" data-icon="person"/></span>
+                            <span class="o_pt_wa_contact_main"><strong>Mon statut</strong>
+                                <small t-if="this.state.statuses.data.mine.length" t-esc="this.state.statuses.data.mine.length + ' mise(s) à jour'"/>
+                                <small t-else="">Cliquez pour ajouter une mise à jour</small></span>
+                        </button>
+                        <button type="button" class="btn btn-light btn-sm o_pt_wa_status_add" t-att-disabled="!this.isConnected" t-on-click="() => this.openStatusComposer()"><i class="fa" data-icon="add"/> Ajouter un statut</button>
+                        <div t-if="this.state.statuses.loading" class="o_pt_wa_chat_search_info"><i class="fa fa-spin" data-icon="autorenew"/> Chargement…</div>
+                        <div t-elif="!this.state.statuses.data.contacts.length" class="o_pt_wa_chat_search_info">Aucune mise à jour de vos contacts ces dernières 24 heures.</div>
+                        <t t-foreach="this.state.statuses.data.contacts" t-as="group" t-key="group.author">
+                            <div t-if="group_index === 0 or (this.state.statuses.data.contacts[group_index - 1].unseen and !group.unseen)" class="o_pt_wa_menu_title" t-esc="group.unseen ? 'Récentes' : 'Vues'"/>
+                            <button type="button" class="o_pt_wa_status_item" t-att-class="{ 'active': this.state.statuses.viewer and this.state.statuses.viewer.author === group.author }" t-on-click="() => this.viewStatus(group.author, 0)">
+                                <span class="o_pt_wa_status_ring" t-att-class="{ 'o_pt_wa_status_ring_seen': !group.unseen }">
+                                    <t t-if="group.conversation"><t t-set="conversation" t-value="group.conversation"/><t t-call="primetech_whatsapp_connect.WhatsAppAvatar"/></t>
+                                    <i t-else="" class="fa" data-icon="person"/>
+                                </span>
+                                <span class="o_pt_wa_contact_main"><strong t-esc="group.name"/><small t-esc="this.listDate(group.last)"/></span>
+                            </button>
+                        </t>
+                    </aside>
+                    <section class="o_pt_wa_status_view">
+                        <t t-set="viewer" t-value="this.statusViewer"/>
+                        <div t-if="this.state.statuses.compose.open" class="o_pt_wa_status_compose" t-att-style="this.state.statuses.compose.file ? '' : 'background:' + this.state.statuses.compose.background">
+                            <img t-if="this.state.statuses.compose.preview and this.state.statuses.compose.file.mimetype.startsWith('image/')" t-att-src="this.state.statuses.compose.preview" alt=""/>
+                            <video t-elif="this.state.statuses.compose.preview" t-att-src="this.state.statuses.compose.preview" controls="controls"/>
+                            <textarea class="o_pt_wa_status_textarea" t-att-class="{ 'o_pt_wa_status_caption': this.state.statuses.compose.file }" maxlength="700"
+                                      t-att-placeholder="this.state.statuses.compose.file ? 'Ajouter une légende…' : 'Saisissez un statut'" t-att-value="this.state.statuses.compose.text"
+                                      t-on-input="(ev) => this.state.statuses.compose.text = ev.target.value"/>
+                            <div class="o_pt_wa_status_tools">
+                                <button type="button" class="btn btn-light btn-sm" title="Annuler" t-on-click="() => this.state.statuses.compose.open = false"><i class="fa" data-icon="close"/></button>
+                                <t t-if="!this.state.statuses.compose.file">
+                                    <button t-foreach="this.statusColors" t-as="color" t-key="color" type="button" class="o_pt_wa_status_color" t-att-style="'background:' + color" t-on-click="() => this.state.statuses.compose.background = color"/>
+                                </t>
+                                <button type="button" class="btn btn-light btn-sm" title="Photo ou vidéo" t-on-click="() => this.statusFileRef().click()"><i class="fa" data-icon="image"/></button>
+                                <input type="file" class="d-none" accept="image/*,video/*" t-ref="statusFile" t-on-change="(ev) => this.onStatusFile(ev)"/>
+                                <button type="button" class="btn btn-primary btn-sm ms-auto" t-att-disabled="this.state.statuses.compose.sending or (!this.state.statuses.compose.text.trim() and !this.state.statuses.compose.file)" t-on-click="() => this.postStatus()">
+                                    <i class="fa" t-att-class="{ 'fa-spin': this.state.statuses.compose.sending }" t-att-data-icon="this.state.statuses.compose.sending ? 'autorenew' : 'send'"/> Publier
+                                </button>
+                            </div>
+                        </div>
+                        <div t-elif="viewer" class="o_pt_wa_status_player" t-on-click="(ev) => this.onStatusClick(ev)">
+                            <div class="o_pt_wa_status_bars">
+                                <span t-foreach="viewer.items" t-as="item" t-key="item.id" class="o_pt_wa_status_bar">
+                                    <span t-att-class="{ 'o_pt_wa_status_bar_done': item_index &lt; viewer.index, 'o_pt_wa_status_bar_run': item_index === viewer.index }"
+                                          t-att-style="item_index === viewer.index ? 'animation-duration:' + this.statusDuration(viewer.item) + 'ms' : ''"/>
+                                </span>
+                            </div>
+                            <div class="o_pt_wa_status_author"><strong t-esc="viewer.name"/> <small t-esc="this.listDate(viewer.item.date)"/></div>
+                            <div t-if="viewer.item.type === 'text'" class="o_pt_wa_status_text" t-att-style="'background:' + viewer.item.background" t-out="this.formatBody(viewer.item)"/>
+                            <img t-elif="viewer.item.type === 'image' and viewer.item.attachment" class="o_pt_wa_status_media" t-att-src="'/web/image/' + viewer.item.attachment.id" alt=""/>
+                            <video t-elif="viewer.item.type === 'video' and viewer.item.attachment" class="o_pt_wa_status_media" autoplay="autoplay" t-att-src="'/web/content/' + viewer.item.attachment.id" t-on-ended="() => this.nextStatus()"/>
+                            <div t-else="" class="o_pt_wa_status_text">Contenu indisponible</div>
+                            <div t-if="viewer.item.body and viewer.item.type !== 'text'" class="o_pt_wa_status_caption_view" t-esc="viewer.item.body"/>
+                            <form t-if="viewer.author !== 'me'" class="o_pt_wa_status_reply" t-on-click.stop="() => {}" t-on-submit.prevent="() => this.replyStatus()">
+                                <input class="form-control" placeholder="Répondre…" t-att-value="this.state.statuses.reply" t-on-focus="() => this.pauseStatus()" t-on-input="(ev) => this.state.statuses.reply = ev.target.value"/>
+                                <button type="submit" class="btn btn-primary" t-att-disabled="!this.state.statuses.reply.trim()"><i class="fa" data-icon="send"/></button>
+                            </form>
+                        </div>
+                        <div t-else="" class="o_pt_wa_status_empty"><i class="fa" data-icon="radio_button_checked"/><p>Cliquez sur un contact pour voir sa mise à jour de statut.</p></div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Transférer des messages -->
+            <div t-if="this.state.forward.open" class="o_pt_wa_overlay" t-on-click.self="() => this.closeForward()">
+                <div class="o_pt_wa_dialog" role="dialog" aria-label="Transférer">
+                    <header><strong>Transférer à…</strong><button type="button" class="btn btn-link btn-sm" t-on-click="() => this.closeForward()"><i class="fa" data-icon="close"/></button></header>
+                    <div class="o_pt_wa_search"><i class="fa" data-icon="search"/><input type="search" class="form-control form-control-sm" placeholder="Rechercher une discussion" t-att-value="this.state.forward.query" t-on-input="(ev) => this.state.forward.query = ev.target.value"/></div>
+                    <div class="o_pt_wa_dialog_list">
+                        <label t-foreach="this.forwardTargets" t-as="target" t-key="target.id" class="o_pt_wa_dialog_item">
+                            <input type="checkbox" t-att-checked="this.state.forward.selected.includes(target.id)" t-on-change="() => this.toggleForwardTarget(target.id)"/>
+                            <t t-set="conversation" t-value="target"/>
+                            <t t-call="primetech_whatsapp_connect.WhatsAppAvatar"/>
+                            <span t-esc="target.name"/>
+                        </label>
+                        <div t-if="!this.forwardTargets.length" class="o_pt_wa_chat_search_info">Aucune discussion.</div>
+                    </div>
+                    <footer>
+                        <span t-esc="this.state.forward.selected.length + ' sélectionnée(s)'"/>
+                        <button type="button" class="btn btn-primary btn-sm" t-att-disabled="!this.state.forward.selected.length or this.state.forward.sending" t-on-click="() => this.forward()">
+                            <i class="fa" t-att-class="{ 'fa-spin': this.state.forward.sending }" t-att-data-icon="this.state.forward.sending ? 'autorenew' : 'send'"/> Transférer
+                        </button>
+                    </footer>
+                </div>
+            </div>
+
+            <!-- Infos du message -->
+            <div t-if="this.state.info" class="o_pt_wa_overlay" t-on-click.self="() => this.state.info = false">
+                <div class="o_pt_wa_dialog o_pt_wa_dialog_small" role="dialog" aria-label="Infos du message">
+                    <header><strong>Infos du message</strong><button type="button" class="btn btn-link btn-sm" t-on-click="() => this.state.info = false"><i class="fa" data-icon="close"/></button></header>
+                    <div class="o_pt_wa_info">
+                        <div><span class="o_pt_wa_status o_pt_wa_status_read">✓✓</span> Lu <small t-esc="this.infoDate(this.state.info.read_at)"/></div>
+                        <div><span class="o_pt_wa_status">✓✓</span> Distribué <small t-esc="this.infoDate(this.state.info.delivered_at)"/></div>
+                        <div><span class="o_pt_wa_status">✓</span> Envoyé <small t-esc="this.infoDate(this.state.info.sent_at)"/></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Messages importants -->
+            <div t-if="this.state.starred.open" class="o_pt_wa_overlay" t-on-click.self="() => this.state.starred.open = false">
+                <div class="o_pt_wa_dialog" role="dialog" aria-label="Messages importants">
+                    <header><strong><i class="fa oi-filled" data-icon="star"/> Messages importants</strong><button type="button" class="btn btn-link btn-sm" t-on-click="() => this.state.starred.open = false"><i class="fa" data-icon="close"/></button></header>
+                    <div class="o_pt_wa_dialog_list">
+                        <div t-if="this.state.starred.loading" class="o_pt_wa_chat_search_info"><i class="fa fa-spin" data-icon="autorenew"/> Chargement…</div>
+                        <div t-elif="!this.state.starred.list.length" class="o_pt_wa_chat_search_info">Aucun message important. Utilisez « Marquer comme important » dans le menu d'un message.</div>
+                        <button t-foreach="this.state.starred.list" t-as="item" t-key="item.id" type="button" class="o_pt_wa_starred_item" t-on-click="() => this.openStarredMessage(item)">
+                            <small><strong t-esc="item.conversation_name"/> · <t t-esc="this.listDate(item.date)"/></small>
+                            <span t-esc="item.body or (item.attachment and item.attachment.name) or 'Média'"/>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>
