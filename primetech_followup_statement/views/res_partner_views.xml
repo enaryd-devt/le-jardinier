@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_followup_reminder_progress" model="ir.ui.view">
+        <field name="name">res.partner.followup.reminder.progress</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="om_account_followup.view_partner_inherit_followup_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='followup_status_group']" position="inside">
+                <div class="o_form_label">Relances :</div>
+                <div class="d-inline-flex flex-row flex-wrap gap-2 align-items-center">
+                    <span class="d-inline-flex align-items-center gap-1"><span>1</span><field name="followup_reminder_1_done" nolabel="1"/></span>
+                    <span class="d-inline-flex align-items-center gap-1"><span>2</span><field name="followup_reminder_2_done" nolabel="1"/></span>
+                    <span class="d-inline-flex align-items-center gap-1"><span>3</span><field name="followup_reminder_3_done" nolabel="1"/></span>
+                    <span class="d-inline-flex align-items-center gap-1"><span>4</span><field name="followup_reminder_4_done" nolabel="1"/></span>
+                    <span class="d-inline-flex align-items-center gap-1"><span>5</span><field name="followup_reminder_5_done" nolabel="1"/></span>
+                    <span class="d-inline-flex align-items-center gap-1"><span>6</span><field name="followup_reminder_6_done" nolabel="1"/></span>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

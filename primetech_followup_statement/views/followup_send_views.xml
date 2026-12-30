@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_followup_send_form_whatsapp" model="ir.ui.view">
+        <field name="name">followup.send.form.whatsapp</field>
+        <field name="model">followup.send</field>
+        <field name="inherit_id" ref="om_account_followup.view_followup_send_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[1]" position="before">
+                <group>
+                    <field name="channel" widget="radio" options="{'horizontal': true}"/>
+                    <field name="whatsapp_available" invisible="1"/>
+                    <field name="whatsapp_account_count" invisible="1"/>
+                    <!-- Choix du compte seulement si l'utilisateur a accès à plusieurs comptes -->
+                    <field name="whatsapp_account" invisible="channel != 'whatsapp' or whatsapp_account_count &lt; 2"
+                           required="channel == 'whatsapp' and whatsapp_account_count &gt; 1"/>
+                </group>
+            </xpath>
+            <xpath expr="//field[@name='send_email']" position="attributes">
+                <attribute name="invisible">channel != 'email'</attribute>
+            </xpath>
+            <xpath expr="//field[@name='print_letter']" position="attributes">
+                <attribute name="invisible">channel != 'email'</attribute>
+            </xpath>
+            <xpath expr="//field[@name='attach_invoices']" position="attributes">
+                <attribute name="invisible">channel != 'email' or not send_email</attribute>
+            </xpath>
+            <xpath expr="//group[.//field[@name='template_id']]" position="attributes">
+                <attribute name="invisible">channel != 'email' or not send_email</attribute>
+            </xpath>
+            <xpath expr="//field[@name='body']" position="attributes">
+                <attribute name="invisible">channel != 'email' or not send_email or partner_count != 1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='warning']" position="before">
+                <div class="alert alert-info" role="alert" invisible="channel != 'whatsapp' or warning">
+                    Le PDF de relance sera envoyé au numéro WhatsApp du contact.
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>
