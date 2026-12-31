@@ -789,7 +789,8 @@ async function startSession(id, callbackUrl, secret, db) {
         await notify(session, "/status", { status: session.status, qr: session.qr });
         sessions.delete(id);
         setTimeout(() => {
-          startSession(id, session.callbackUrl, session.secret).catch((error) => console.error("WhatsApp reconnect failed:", error));
+          // La base doit suivre : sans elle, tous les rappels vers une instance multi-bases répondent 404.
+          startSession(id, session.callbackUrl, session.secret, session.db).catch((error) => console.error("WhatsApp reconnect failed:", error));
         }, 1000);
       } else {
         session.status = "disconnected";

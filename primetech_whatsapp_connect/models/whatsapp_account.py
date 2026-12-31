@@ -95,6 +95,8 @@ class WhatsAppAccount(models.Model):
     mass_planned_week = fields.Integer(string="Prévus cette semaine", compute="_compute_mass_usage")
     mass_planned_month = fields.Integer(string="Prévus ce mois-ci", compute="_compute_mass_usage")
     last_sync_at = fields.Datetime(string="Dernière synchronisation", readonly=True, copy=False)
+    # Horodatage WhatsApp de la discussion la plus récente vue par le rattrapage automatique.
+    live_sync_timestamp = fields.Integer(readonly=True, copy=False)
     oauth_state = fields.Char(copy=False, groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager")
     oauth_state_expires_at = fields.Datetime(copy=False, groups="primetech_whatsapp_connect.group_primetech_whatsapp_manager")
 
@@ -381,16 +383,29 @@ class WhatsAppAccount(models.Model):
         """
         accounts = self.sudo().search([
             ("active", "=", True),
-            ("web_connection_state", "=", "connected"),
             ("web_session_id", "!=", False),
             ("web_bridge_url", "!=", False),
         ])
         for account in accounts:
             try:
-                account._ensure_web_session()
+                if account.web_connection_state == "connected":
+                    account._ensure_web_session()
+                else:
+                    account._recover_bridge_session()
             except Exception as error:
                 _logger.warning("Unable to verify WhatsApp session for account %s: %s", account.id, error)
         return True
+
+    def _recover_bridge_session(self):
+        """Compte connecté côté connecteur mais pas dans Odoo (rappel « connecté » perdu) : on le rattache."""
+        self.ensure_one()
+        result = self._bridge_request("GET", "/sessions/%s" % self.web_session_id, timeout=15)
+        if result.get("status") != "connected":
+            return
+        # Redonne à la session sa base et son adresse de rappel, puis rattrape les messages manqués.
+        self._start_bridge_session()
+        if self.web_connection_state == "connected":
+            self._sync_from_bridge()
 
     def action_refresh_web_connection(self):
         self.ensure_one()
@@ -679,42 +694,96 @@ class WhatsAppAccount(models.Model):
     def _sync_from_bridge(self, chat_limit=300, message_limit=50):
         """Importe les discussions et leurs derniers messages depuis le connecteur."""
         Conversation = self.env["primetech.whatsapp.conversation"]
-        Message = self.env["primetech.whatsapp.message"]
         for account in self:
             if account.web_connection_state != "connected":
                 continue
             # Après un redémarrage du connecteur, la session doit être rouverte avant lecture.
             account._ensure_web_session()
-            chats =account._bridge_request("GET", "/sessions/%s/chats" % account.web_session_id,
+            chats = account._bridge_request("GET", "/sessions/%s/chats" % account.web_session_id,
                                             params={"limit": chat_limit}).get("chats", [])
             for chat in chats:
-                conversation = Conversation.find_or_create(
-                    account, chat.get("phone"), jid=chat.get("jid"), name=chat.get("name") or False,
-                    is_group=bool(chat.get("is_group")),
-                )
-                payloads = account._bridge_request("GET", "/sessions/%s/messages" % account.web_session_id,
-                                                   params={"jid": chat.get("jid"), "limit": message_limit}).get("messages", [])
-                known = set(Message.search([
-                    ("conversation_id", "=", conversation.id),
-                    ("external_id", "in", [p.get("id") for p in payloads if p.get("id")]),
-                ]).mapped("external_id"))
-                values = [Message._values_from_bridge(conversation, p) for p in payloads if p.get("id") not in known]
-                if values:
-                    Message.create(values)
-                # Messages déjà importés : leur état de livraison progresse (distribué, lu), jamais en arrière.
-                for payload in payloads:
-                    if payload.get("id") in known and payload.get("from_me") and payload.get("state"):
-                        Message.apply_receipt(account, payload["id"], payload["state"])
-                # N'écrit que ce qui change : une synchronisation ne doit pas verrouiller toutes les discussions.
-                if chat.get("unread") is not None and conversation.unread_count != chat["unread"]:
-                    conversation.unread_count = chat["unread"]
-                conversation._apply_chat_state(chat)
+                account._import_bridge_chat(chat, message_limit)
             Conversation.search([("account_id", "=", account.id)], limit=300)._fetch_avatars()
             try:
                 self.env["primetech.whatsapp.label"]._sync_account(account)
             except Exception as error:  # étiquettes : uniquement WhatsApp Business, jamais bloquant
                 _logger.info("Étiquettes WhatsApp non synchronisées : %s", error)
             account.last_sync_at = fields.Datetime.now()
+        return True
+
+    def _import_bridge_chat(self, chat, message_limit=50):
+        """Importe une discussion du connecteur et ses derniers messages manquants ; renvoie leur nombre."""
+        self.ensure_one()
+        Message = self.env["primetech.whatsapp.message"]
+        conversation = self.env["primetech.whatsapp.conversation"].find_or_create(
+            self, chat.get("phone"), jid=chat.get("jid"), name=chat.get("name") or False,
+            is_group=bool(chat.get("is_group")),
+        )
+        payloads = self._bridge_request("GET", "/sessions/%s/messages" % self.web_session_id,
+                                        params={"jid": chat.get("jid"), "limit": message_limit}).get("messages", [])
+        known = set(Message.search([
+            ("conversation_id", "=", conversation.id),
+            ("external_id", "in", [p.get("id") for p in payloads if p.get("id")]),
+        ]).mapped("external_id"))
+        values = [Message._values_from_bridge(conversation, p) for p in payloads if p.get("id") not in known]
+        if values:
+            Message.create(values)
+        # Messages déjà importés : leur état de livraison progresse (distribué, lu), jamais en arrière.
+        for payload in payloads:
+            if payload.get("id") in known and payload.get("from_me") and payload.get("state"):
+                Message.apply_receipt(self, payload["id"], payload["state"])
+        # N'écrit que ce qui change : une synchronisation ne doit pas verrouiller toutes les discussions.
+        if chat.get("unread") is not None and conversation.unread_count != chat["unread"]:
+            conversation.unread_count = chat["unread"]
+        conversation._apply_chat_state(chat)
+        return len(values)
+
+    # Marge (secondes) relue à chaque rattrapage : un message arrivé pendant le passage précédent n'est pas oublié.
+    LIVE_SYNC_MARGIN = 300
+
+    def _sync_recent_from_bridge(self, chat_limit=60, message_limit=30):
+        """Rattrapage léger : n'importe que les discussions qui ont bougé depuis le passage précédent.
+
+        Filet de sécurité des rappels du connecteur : si l'un d'eux se perd (Odoo occupé, coupure,
+        session reconnectée), le message arrive quand même dans Odoo à la minute suivante.
+        """
+        self.ensure_one()
+        chats = self._bridge_request("GET", "/sessions/%s/chats" % self.web_session_id,
+                                     params={"limit": chat_limit}, timeout=20).get("chats", [])
+        since = self.live_sync_timestamp or 0
+        newest, created = since, 0
+        for chat in chats:  # triées de la plus récente à la plus ancienne
+            stamp = int(chat.get("timestamp") or 0)
+            if since and stamp < since - self.LIVE_SYNC_MARGIN:
+                break
+            created += self._import_bridge_chat(chat, message_limit)
+            newest = max(newest, stamp)
+        if newest != since:
+            self.live_sync_timestamp = newest
+        if created:
+            _logger.info("WhatsApp : %s message(s) rattrapé(s) pour le compte %s", created, self.id)
+            for partner in self._whatsapp_users().partner_id:
+                partner._bus_send("primetech_whatsapp_refresh", {"account_id": self.id})
+        return created
+
+    @api.model
+    def _cron_sync_recent(self):
+        """Synchronisation automatique de tous les comptes connectés, même sans rappel du connecteur."""
+        accounts = self.sudo().search([
+            ("active", "=", True), ("web_connection_state", "=", "connected"),
+            ("web_session_id", "!=", False), ("web_bridge_url", "!=", False),
+        ])
+        for account in accounts:
+            # Même verrou que les rappels : jamais deux synchronisations d'un compte en même temps.
+            self.env.cr.execute("SELECT pg_try_advisory_xact_lock(%s, %s)", (74200, account.id))
+            if not self.env.cr.fetchone()[0]:
+                continue
+            try:
+                account._sync_recent_from_bridge()
+                self.env.cr.commit()
+            except Exception as error:
+                self.env.cr.rollback()
+                _logger.warning("Rattrapage WhatsApp impossible pour le compte %s : %s", account.id, error)
         return True
 
     def _sync_history_pages_from_bridge(self, jids):

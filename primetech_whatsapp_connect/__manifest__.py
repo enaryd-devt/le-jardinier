@@ -1,7 +1,7 @@
 {
     "name": "PrimeTech WhatsApp Connect",
     "summary": "Conversations WhatsApp, documents, planification et campagnes",
-    "version": "18.0.1.23.2",
+    "version": "18.0.1.24.0",
     "category": "Discuss",
     "author": "PrimeTech",
     "license": "LGPL-3",
