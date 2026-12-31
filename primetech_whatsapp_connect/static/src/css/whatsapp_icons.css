@@ -30,6 +30,8 @@
 .fa[data-icon="search"]::before { content: "\f002"; }
 .fa[data-icon="send"]::before { content: "\f1d8"; }
 .fa[data-icon="sentiment_satisfied"]::before { content: "\f118"; }
+/* Autocollants : note autocollante, distincte du smiley des émojis. */
+.fa[data-icon="sticky_note"]::before { content: "\f24a"; }
 .fa[data-icon="sticky_note_2"]::before { content: "\f249"; }
 .fa[data-icon="stop"]::before { content: "\f04d"; }
 .fa[data-icon="upload"]::before { content: "\f093"; }

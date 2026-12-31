@@ -334,7 +334,7 @@
                         </div>
                         <div t-if="!this.state.recording" class="o_pt_wa_composer_row">
                             <button class="btn btn-light o_pt_wa_attach" title="Emoji" t-ref="emoji" t-att-disabled="!this.isConnected"><i class="fa" data-icon="sentiment_satisfied"/></button>
-                            <button class="btn btn-light o_pt_wa_attach" t-att-class="{ 'o_pt_wa_schedule_on': this.state.stickers.open }" title="Autocollants" t-att-disabled="!this.isConnected" t-on-click="() => this.toggleStickers()"><i class="fa" data-icon="add_reaction"/></button>
+                            <button class="btn btn-light o_pt_wa_attach" t-att-class="{ 'o_pt_wa_schedule_on': this.state.stickers.open }" title="Autocollants" t-att-disabled="!this.isConnected" t-on-click="() => this.toggleStickers()"><i class="fa" data-icon="sticky_note"/></button>
                             <button class="btn btn-light o_pt_wa_attach" t-att-class="{ 'o_pt_wa_schedule_on': this.state.attachMenu }" title="Joindre" t-att-disabled="!this.isConnected" t-on-click.stop="() => this.state.attachMenu = !this.state.attachMenu"><i class="fa" data-icon="add"/></button>
                             <button class="btn btn-light o_pt_wa_attach" t-att-class="{ 'o_pt_wa_schedule_on': this.state.showSchedule }" title="Planifier l'envoi" t-att-disabled="!this.isConnected" t-on-click="() => this.toggleSchedule()"><i class="fa" data-icon="schedule"/></button>
                             <input type="file" class="d-none" multiple="multiple" t-ref="file" t-on-change="(ev) => this.onFilesSelected(ev)"/>
