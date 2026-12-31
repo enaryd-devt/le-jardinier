@@ -3,11 +3,17 @@ import logging
 from odoo import http
 from odoo.http import request
 
+from ..models.whatsapp_account import clean_bridge_json
+
 _logger = logging.getLogger(__name__)
 
 
 class WhatsAppWebController(http.Controller):
     """Private callbacks emitted by the local WhatsApp Web connector."""
+
+    @staticmethod
+    def _payload():
+        return clean_bridge_json(request.httprequest.get_json(silent=True) or {})
 
     def _account(self, payload):
         account = request.env["primetech.whatsapp.account"].sudo().search([
@@ -43,7 +49,7 @@ class WhatsAppWebController(http.Controller):
 
     @http.route("/primetech_whatsapp/web/status", type="http", auth="public", methods=["POST"], csrf=False)
     def web_status(self, **kwargs):
-        payload = request.httprequest.get_json(silent=True) or {}
+        payload = self._payload()
         account = self._account(payload)
         if not account:
             return request.make_json_response({"ok": False}, status=403)
@@ -65,7 +71,7 @@ class WhatsAppWebController(http.Controller):
 
     @http.route("/primetech_whatsapp/web/history", type="http", auth="public", methods=["POST"], csrf=False)
     def web_history(self, **kwargs):
-        payload = request.httprequest.get_json(silent=True) or {}
+        payload = self._payload()
         account = self._account(payload)
         if not account:
             return request.make_json_response({"ok": False}, status=403)
@@ -74,7 +80,7 @@ class WhatsAppWebController(http.Controller):
 
     @http.route("/primetech_whatsapp/web/receipt", type="http", auth="public", methods=["POST"], csrf=False)
     def web_receipt(self, **kwargs):
-        payload = request.httprequest.get_json(silent=True) or {}
+        payload = self._payload()
         account = self._account(payload)
         if not account:
             return request.make_json_response({"ok": False}, status=403)
@@ -84,7 +90,7 @@ class WhatsAppWebController(http.Controller):
     @http.route("/primetech_whatsapp/web/read", type="http", auth="public", methods=["POST"], csrf=False)
     def web_read(self, **kwargs):
         """Discussion lue sur le téléphone : on retire aussi les badges dans Odoo."""
-        payload = request.httprequest.get_json(silent=True) or {}
+        payload = self._payload()
         account = self._account(payload)
         if not account:
             return request.make_json_response({"ok": False}, status=403)
@@ -98,7 +104,7 @@ class WhatsAppWebController(http.Controller):
     @http.route("/primetech_whatsapp/web/event", type="http", auth="public", methods=["POST"], csrf=False)
     def web_event(self, **kwargs):
         """Réaction, suppression ou modification d'un message ; présence d'un contact."""
-        payload = request.httprequest.get_json(silent=True) or {}
+        payload = self._payload()
         account = self._account(payload)
         if not account:
             return request.make_json_response({"ok": False}, status=403)
@@ -107,7 +113,7 @@ class WhatsAppWebController(http.Controller):
 
     @http.route("/primetech_whatsapp/web/message", type="http", auth="public", methods=["POST"], csrf=False)
     def web_message(self, **kwargs):
-        payload = request.httprequest.get_json(silent=True) or {}
+        payload = self._payload()
         account = self._account(payload)
         if not account:
             return request.make_json_response({"ok": False}, status=403)

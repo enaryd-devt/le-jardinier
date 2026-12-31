@@ -709,9 +709,18 @@ function chatPayload(session, chat) {
 
 /* ---------- Session WhatsApp ---------- */
 
+/** Une session appartient à une seule base : une copie (TEST) de la base PROD a les mêmes comptes et
+ * détournerait sinon les messages. Pour changer de base, supprimer la session (Reconnecter). */
+function assertSameDb(id, current, requested) {
+  if (current && requested && current !== requested) {
+    throw new Error(`La session WhatsApp ${id} est déjà liée à la base ${current} : refusé pour ${requested}.`);
+  }
+}
+
 async function startSession(id, callbackUrl, secret, db) {
   if (sessions.has(id)) {
     const existing = sessions.get(id);
+    assertSameDb(id, existing.db, db);
     const changed = (callbackUrl && callbackUrl !== existing.callbackUrl) || (secret && secret !== existing.secret)
       || (db && db !== existing.db);
     existing.callbackUrl = callbackUrl || existing.callbackUrl;
@@ -724,6 +733,11 @@ async function startSession(id, callbackUrl, secret, db) {
       }), { mode: 0o600 });
     }
     return existing;
+  }
+  try {
+    assertSameDb(id, JSON.parse(await fs.readFile(path.join(baseDir, id, "odoo.json"), "utf8")).db, db);
+  } catch (error) {
+    if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
   }
   await fs.mkdir(path.join(baseDir, id), { recursive: true });
   // Mémorise l'adresse de rappel d'Odoo (et sa base) pour reprendre la session au redémarrage du connecteur.

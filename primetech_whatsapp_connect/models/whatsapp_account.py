@@ -16,6 +16,23 @@ from odoo.http import request
 
 _logger = logging.getLogger(__name__)
 
+
+def clean_bridge_json(value):
+    """Répare les textes venus du connecteur : un caractère hors BMP coupé en deux (demi-paire UTF-16,
+    ex. lettres « gras mathématique » tronquées) ne peut pas être enregistré par PostgreSQL et faisait
+    échouer tout le lot de messages. Les paires valides sont recomposées, les moitiés isolées remplacées."""
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+            return value
+        except UnicodeEncodeError:
+            return value.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    if isinstance(value, dict):
+        return {key: clean_bridge_json(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [clean_bridge_json(item) for item in value]
+    return value
+
 # Description des pièces jointes d'autocollants importés du compte : préfixe + empreinte WhatsApp.
 STICKER_KEY_PREFIX = "wa_sticker:"
 
@@ -272,7 +289,7 @@ class WhatsAppAccount(models.Model):
                 if detail:
                     raise UserError(_("WhatsApp a refusé l'envoi : %s") % detail)
             response.raise_for_status()
-            return response.json()
+            return clean_bridge_json(response.json())
         except requests.RequestException as exc:
             raise UserError(_("Le connecteur WhatsApp Web est indisponible : %s\n\nUn administrateur peut le vérifier "
                               "et l'installer dans WhatsApp > Installation du connecteur.") % exc) from exc
@@ -365,9 +382,13 @@ class WhatsAppAccount(models.Model):
         if "receive_blocked" in result:
             self.sudo()._apply_receive_health(result["receive_blocked"])
         if result.get("status") == "connected":
-            if result.get("db") != self.env.cr.dbname:
+            if not result.get("db"):
                 # Session reprise sans sa base (connecteur plus ancien) : on la lui redonne, sans reconnexion.
                 self._start_bridge_session()
+            elif result["db"] != self.env.cr.dbname:
+                # Base copiée (TEST) : la session appartient à une autre base, on ne la détourne pas.
+                _logger.warning("Session WhatsApp %s liée à la base %s : ignorée par %s",
+                                self.web_session_id, result["db"], self.env.cr.dbname)
             return
         result = self._start_bridge_session()
         if result.get("status") != "connected":
@@ -400,8 +421,8 @@ class WhatsAppAccount(models.Model):
         """Compte connecté côté connecteur mais pas dans Odoo (rappel « connecté » perdu) : on le rattache."""
         self.ensure_one()
         result = self._bridge_request("GET", "/sessions/%s" % self.web_session_id, timeout=15)
-        if result.get("status") != "connected":
-            return
+        if result.get("status") != "connected" or result.get("db") not in (None, False, "", self.env.cr.dbname):
+            return  # pas connecté, ou session d'une autre base (copie TEST de la PROD)
         # Redonne à la session sa base et son adresse de rappel, puis rattrape les messages manqués.
         self._start_bridge_session()
         if self.web_connection_state == "connected":
