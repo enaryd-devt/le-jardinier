@@ -261,6 +261,14 @@ class WhatsAppAccount(models.Model):
         timeout = kwargs.pop("timeout", 45)
         try:
             response = requests.request(method, "%s%s" % (bridge_url, path), timeout=timeout, **kwargs)
+            if response.status_code == 400:
+                # Erreur métier du connecteur (fichier refusé, conversion impossible…) : on montre sa cause.
+                try:
+                    detail = response.json().get("error")
+                except ValueError:
+                    detail = False
+                if detail:
+                    raise UserError(_("WhatsApp a refusé l'envoi : %s") % detail)
             response.raise_for_status()
             return response.json()
         except requests.RequestException as exc:
@@ -302,6 +310,8 @@ class WhatsAppAccount(models.Model):
         result = account._bridge_request("POST", "/sessions/start", json={
             "session_id": account.web_session_id, "callback_url": callback_url,
             "secret": account.web_callback_secret,
+            # Base de rappel : indispensable quand l'instance Odoo sert plusieurs bases (PROD + TEST).
+            "db": self.env.cr.dbname,
         })
         account._apply_web_status(result.get("status", "waiting_qr"), result.get("qr") or False)
         return result
@@ -353,6 +363,9 @@ class WhatsAppAccount(models.Model):
         if "receive_blocked" in result:
             self.sudo()._apply_receive_health(result["receive_blocked"])
         if result.get("status") == "connected":
+            if result.get("db") != self.env.cr.dbname:
+                # Session reprise sans sa base (connecteur plus ancien) : on la lui redonne, sans reconnexion.
+                self._start_bridge_session()
             return
         result = self._start_bridge_session()
         if result.get("status") != "connected":

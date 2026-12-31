@@ -61,19 +61,44 @@ async function currentWaVersion(force = false) {
   return waVersion;
 }
 
+/**
+ * Cookie de session Odoo lié à la base du compte. Une instance qui sert plusieurs bases (PROD + TEST)
+ * ne sait pas à quelle base s'adresse un rappel sans cookie : ses routes répondent alors 404.
+ * /web/login?db= est la voie standard d'Odoo pour choisir la base d'une nouvelle session.
+ */
+async function odooCookie(session, refresh = false) {
+  if (!session.db) return undefined;
+  if (session.cookie && !refresh) return session.cookie;
+  session.cookie = undefined;
+  try {
+    const origin = new URL(session.callbackUrl).origin;
+    const response = await fetch(`${origin}/web/login?db=${encodeURIComponent(session.db)}`, {
+      redirect: "manual", signal: AbortSignal.timeout(10000),
+    });
+    session.cookie = response.headers.getSetCookie().map((c) => c.split(";")[0]).find((c) => c.startsWith("session_id="));
+  } catch (error) {
+    console.error(`Odoo session cookie failed for session ${session.id}:`, error.message);
+  }
+  return session.cookie;
+}
+
 async function notify(session, endpoint, data) {
   // Incoming payloads are idempotent in Odoo, so retrying protects every
   // account from a short Odoo restart or a busy worker without duplicating data.
   if (!session.callbackUrl || !session.secret) return false;
   const body = JSON.stringify({ session_id: session.id, secret: session.secret, ...data });
   let lastError;
+  let refreshCookie = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
+      const cookie = await odooCookie(session, refreshCookie);
       const response = await fetch(`${session.callbackUrl}${endpoint}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body,
+        method: "POST", headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) }, body,
         signal: AbortSignal.timeout(10000),
       });
       if (response.ok) return true;
+      // Session Odoo expirée ou base non choisie : nouveau cookie au prochain essai.
+      refreshCookie = response.status === 404;
       lastError = new Error(`HTTP ${response.status}`);
     } catch (error) {
       lastError = error;
@@ -684,21 +709,30 @@ function chatPayload(session, chat) {
 
 /* ---------- Session WhatsApp ---------- */
 
-async function startSession(id, callbackUrl, secret) {
+async function startSession(id, callbackUrl, secret, db) {
   if (sessions.has(id)) {
     const existing = sessions.get(id);
+    const changed = (callbackUrl && callbackUrl !== existing.callbackUrl) || (secret && secret !== existing.secret)
+      || (db && db !== existing.db);
     existing.callbackUrl = callbackUrl || existing.callbackUrl;
     existing.secret = secret || existing.secret;
+    existing.db = db || existing.db;
+    if (changed) {
+      existing.cookie = undefined;
+      await fs.writeFile(path.join(baseDir, id, "odoo.json"), JSON.stringify({
+        callbackUrl: existing.callbackUrl, secret: existing.secret, db: existing.db,
+      }), { mode: 0o600 });
+    }
     return existing;
   }
   await fs.mkdir(path.join(baseDir, id), { recursive: true });
-  // Mémorise l'adresse de rappel d'Odoo pour reprendre la session au redémarrage du connecteur.
+  // Mémorise l'adresse de rappel d'Odoo (et sa base) pour reprendre la session au redémarrage du connecteur.
   if (callbackUrl && secret) {
-    await fs.writeFile(path.join(baseDir, id, "odoo.json"), JSON.stringify({ callbackUrl, secret }), { mode: 0o600 });
+    await fs.writeFile(path.join(baseDir, id, "odoo.json"), JSON.stringify({ callbackUrl, secret, db }), { mode: 0o600 });
   }
   const { state, saveCreds } = await useMultiFileAuthState(path.join(baseDir, id));
   const session = {
-    id, callbackUrl, secret, status: "waiting_qr", qr: null, socket: null, waiters: [],
+    id, callbackUrl, secret, db, status: "waiting_qr", qr: null, socket: null, waiters: [],
     store: await loadStore(id), saveTimer: null, sentByOdoo: new Set(), sentCache: new Map(),
   };
   const flushWaiters = () => session.waiters.splice(0).forEach((resolve) => resolve());
@@ -1093,7 +1127,7 @@ app.post("/check-callback", async (req, res) => {
 
 app.post("/sessions/start", async (req, res) => {
   try {
-    const s = await startSession(req.body.session_id, req.body.callback_url, req.body.secret);
+    const s = await startSession(req.body.session_id, req.body.callback_url, req.body.secret, req.body.db);
     if (!s.qr && s.status !== "connected") {
       await Promise.race([new Promise((resolve) => s.waiters.push(resolve)), new Promise((resolve) => setTimeout(resolve, 8000))]);
     }
@@ -1105,7 +1139,7 @@ app.get("/sessions/:id", (req, res) => {
   if (!s) return res.json({ status: "disconnected" });
   const ago = (value) => (value ? Math.round((Date.now() - value) / 1000) : null);
   const health = decryptHealthOf(s.id);
-  res.json({ status: s.status, qr: s.qr, last_activity_s: ago(s.lastActivity), last_message_s: ago(s.lastIncoming), connected_s: ago(s.connectedAt),
+  res.json({ status: s.status, qr: s.qr, db: s.db || null, last_activity_s: ago(s.lastActivity), last_message_s: ago(s.lastIncoming), connected_s: ago(s.connectedAt),
     decrypt_failures: health.failures, decrypt_resets: health.resets, last_decrypt_failure_s: ago(health.lastFailure), last_decrypt_reset_s: ago(health.lastReset),
     late_deliveries: health.lateDeliveries, last_late_delivery_s: ago(health.lastLateDelivery), last_late_delivery_lag_s: health.lastLag || null,
     receive_blocked: health.receiveBlocked, offline_sync_misses: health.syncMisses });
@@ -1328,13 +1362,29 @@ async function runFfmpeg(data, outputName, args) {
   }
 }
 
-/** Autocollant WhatsApp : WebP 512 × 512 à fond transparent (l'image est centrée, sans déformation). */
-async function stickerContent(data) {
-  const { data: webp } = await runFfmpeg(data, "autocollant.webp", [
-    "-vf", "scale=512:512:force_original_aspect_ratio=decrease,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000",
-    "-frames:v", "1", "-c:v", "libwebp", "-lossless", "0", "-q:v", "80", "-compression_level", "6",
-  ]);
-  return { sticker: webp, mimetype: "image/webp" };
+/** WebP animé (bloc « ANIM » de l'en-tête RIFF) : le décodeur WebP de ffmpeg ne sait pas le lire. */
+function isAnimatedWebp(data) {
+  return data.length > 30 && data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP"
+    && data.subarray(12, 4096).includes("ANIM");
+}
+
+/**
+ * Autocollant WhatsApp : WebP 512 × 512 à fond transparent (l'image est centrée, sans déformation).
+ * Un autocollant déjà en WebP (choisi parmi ceux reçus ou favoris, souvent animé) part tel quel.
+ */
+async function stickerContent(data, mimetype) {
+  const webpSource = mimetype.split(";")[0].trim() === "image/webp";
+  if (webpSource && isAnimatedWebp(data)) return { sticker: data, mimetype: "image/webp", isAnimated: true };
+  try {
+    const { data: webp } = await runFfmpeg(data, "autocollant.webp", [
+      "-vf", "scale=512:512:force_original_aspect_ratio=decrease,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000",
+      "-frames:v", "1", "-c:v", "libwebp", "-lossless", "0", "-q:v", "80", "-compression_level", "6",
+    ]);
+    return { sticker: webp, mimetype: "image/webp" };
+  } catch (error) {
+    if (webpSource) return { sticker: data, mimetype: "image/webp" };
+    throw error;
+  }
 }
 
 async function audioContent(data, mimetype, ptt) {
@@ -1414,7 +1464,7 @@ app.post("/sessions/:id/send/media", async (req, res) => {
     const mimetype = req.body.mimetype || "application/octet-stream";
     const caption = req.body.caption || "";
     let content;
-    if (req.body.sticker && mimetype.startsWith("image/")) content = await stickerContent(data);
+    if (req.body.sticker && mimetype.startsWith("image/")) content = await stickerContent(data, mimetype);
     else if (mimetype.startsWith("image/") && !mimetype.includes("svg")) content = { image: data, mimetype, caption };
     else if (mimetype.startsWith("video/")) content = { video: data, mimetype, caption };
     else if (mimetype.startsWith("audio/")) content = await audioContent(data, mimetype, Boolean(req.body.ptt));
@@ -1940,7 +1990,7 @@ async function resumeSessions() {
     try {
       const meta = JSON.parse(await fs.readFile(path.join(baseDir, id, "odoo.json"), "utf8"));
       await fs.access(path.join(baseDir, id, "creds.json"));
-      await startSession(id, meta.callbackUrl, meta.secret);
+      await startSession(id, meta.callbackUrl, meta.secret, meta.db);
       console.log(`Session ${id} reprise`);
     } catch (_) { /* session jamais associée ou sans adresse de rappel */ }
   }
