@@ -16,6 +16,8 @@
                             <button class="btn btn-light btn-sm" title="Menu" t-on-click.stop="() => this.state.sideMenu = !this.state.sideMenu"><i class="fa" data-icon="more_vert"/></button>
                             <div t-if="this.state.sideMenu" class="o_pt_wa_menu" role="menu" t-on-click.stop="() => {}">
                                 <button type="button" role="menuitem" t-att-disabled="!this.isConnected" t-on-click="() => this.openNewGroup()"><i class="fa" data-icon="person_add"/> Nouveau groupe</button>
+                                <button type="button" role="menuitem" t-att-disabled="!this.state.conversations.length" t-on-click="() => this.toggleSelectMode()"><i class="fa fa-check-square-o"/> Sélectionner des discussions</button>
+                                <button type="button" role="menuitem" t-att-disabled="this.state.markingRead" t-on-click="() => this.markConversationsRead()"><i class="fa fa-check"/> Tout marquer comme lu</button>
                                 <button type="button" role="menuitem" t-on-click="() => this.openStarred()"><i class="fa" data-icon="star"/> Messages importants</button>
                                 <button type="button" role="menuitem" t-on-click="() => this.openLabelManager()"><i class="fa" data-icon="label"/> Étiquettes</button>
                                 <button type="button" role="menuitem" t-on-click="() => this.openStatuses()"><i class="fa" data-icon="radio_button_checked"/> Statuts</button>
@@ -75,6 +77,18 @@
                     </button>
                 </div>
 
+                <div t-if="this.state.selectMode" class="o_pt_wa_select_bar">
+                    <button type="button" class="btn btn-light btn-sm" title="Annuler la sélection" t-on-click="() => this.toggleSelectMode()"><i class="fa fa-times"/></button>
+                    <span class="o_pt_wa_select_count"><t t-esc="this.state.selectedIds.length"/> sélectionnée(s)</span>
+                    <button type="button" class="btn btn-link btn-sm" t-on-click="() => this.selectAll()">
+                        <t t-if="this.state.selectedIds.length and this.state.selectedIds.length === this.state.conversations.length">Tout désélectionner</t>
+                        <t t-else="">Tout sélectionner</t>
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" t-att-disabled="!this.state.selectedIds.length or this.state.markingRead" t-on-click="() => this.markConversationsRead(this.state.selectedIds.slice())">
+                        <i class="fa fa-check"/> Marquer comme lu
+                    </button>
+                </div>
+
                 <div class="o_pt_wa_list" t-ref="sidebar" t-on-scroll="(ev) => this.onSidebarScroll(ev)">
                     <button t-if="this.state.showArchived or this.state.archivedCount" type="button" class="o_pt_wa_archived_link" t-on-click="() => this.toggleArchived()">
                         <i class="fa" t-att-data-icon="this.state.showArchived ? 'arrow_back' : 'archive'"/>
@@ -97,7 +111,8 @@
                         <t t-else="">Aucune conversation pour le moment.</t>
                     </div>
                     <t t-foreach="this.state.conversations" t-as="conversation" t-key="conversation.id">
-                        <button class="o_pt_wa_item" t-att-class="{ 'o_pt_wa_item_active': conversation.id === this.state.activeId, 'o_pt_wa_item_unread': conversation.unread_count }" t-on-click="() => this.openConversation(conversation.id)">
+                        <button class="o_pt_wa_item" t-att-class="{ 'o_pt_wa_item_active': conversation.id === this.state.activeId, 'o_pt_wa_item_unread': conversation.unread_count, 'o_pt_wa_item_selected': this.state.selectMode and this.state.selectedIds.includes(conversation.id) }" t-on-click="() => this.onConversationClick(conversation)">
+                            <span t-if="this.state.selectMode" class="o_pt_wa_item_check" t-att-class="{ 'o_pt_wa_checked': this.state.selectedIds.includes(conversation.id) }"><i class="fa fa-check"/></span>
                             <span class="o_pt_wa_avatar_wrap">
                                 <t t-call="primetech_whatsapp_connect.WhatsAppAvatar"/>
                                 <span t-if="conversation.presence and conversation.presence.online" class="o_pt_wa_online_dot" title="En ligne"/>

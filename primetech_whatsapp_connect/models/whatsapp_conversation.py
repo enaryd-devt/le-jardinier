@@ -649,6 +649,31 @@ class WhatsAppConversation(models.Model):
         ])
 
     @api.model
+    def wa_mark_all_read(self, account_id, conversation_ids=False):
+        """Marque lues d'un coup les discussions choisies, ou toutes les non lues du compte ; renvoie leur nombre.
+
+        Le téléphone est prévenu par un seul appel au connecteur, qui traite la liste en arrière-plan.
+        """
+        domain = [("account_id", "=", account_id), "|", ("unread_count", ">", 0), ("marked_unread", "=", True)]
+        if conversation_ids:
+            domain.append(("id", "in", conversation_ids))
+        conversations = self.search(domain)
+        if not conversations:
+            return 0
+        conversations.write({"unread_count": 0, "marked_unread": False})
+        account = conversations.account_id
+        for conversation in conversations:
+            account._notify_read(conversation)
+        jids = conversations.filtered("jid").mapped("jid")
+        if jids and account.web_connection_state == "connected":
+            try:
+                account._bridge_request("POST", "/sessions/%s/read-many" % account.web_session_id,
+                                        json={"jids": jids}, timeout=15)
+            except UserError:
+                pass  # l'accusé de lecture côté téléphone est facultatif
+        return len(conversations)
+
+    @api.model
     def wa_mark_read(self, conversation_id):
         conversation = self.browse(conversation_id).exists()
         if conversation and conversation.marked_unread:

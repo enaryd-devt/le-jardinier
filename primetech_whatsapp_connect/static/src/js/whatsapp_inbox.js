@@ -123,6 +123,10 @@ export class WhatsAppInbox extends Component {
             now: Date.now(),
             // Lots 2 et 3 : contenu partagé, infos, groupes, statuts, étiquettes
             sideMenu: false,
+            // Sélection de discussions (marquer comme lu en une fois).
+            selectMode: false,
+            selectedIds: [],
+            markingRead: false,
             menuSection: false,
             attachMenu: false,
             labels: [],
@@ -167,6 +171,7 @@ export class WhatsAppInbox extends Component {
                 const conversation = this.state.conversations.find((c) => c.id === conversation_id);
                 if (conversation) {
                     conversation.unread_count = 0;
+                    conversation.marked_unread = false;
                 }
             });
             this.unsubscribeReceipt = busSubscribe(this.busService, "primetech_whatsapp_receipt", (payload) =>
@@ -368,7 +373,72 @@ export class WhatsAppInbox extends Component {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Marquer plusieurs discussions comme lues
+    // ------------------------------------------------------------------
+
+    get unreadConversationCount() {
+        return this.state.conversations.filter((c) => c.unread_count || c.marked_unread).length;
+    }
+
+    toggleSelectMode() {
+        this.state.sideMenu = false;
+        this.state.selectMode = !this.state.selectMode;
+        this.state.selectedIds = [];
+    }
+
+    toggleSelected(conversationId) {
+        const ids = this.state.selectedIds;
+        const index = ids.indexOf(conversationId);
+        if (index === -1) {
+            ids.push(conversationId);
+        } else {
+            ids.splice(index, 1);
+        }
+    }
+
+    selectAll() {
+        const ids = this.state.conversations.map((c) => c.id);
+        this.state.selectedIds = this.state.selectedIds.length === ids.length ? [] : ids;
+    }
+
+    onConversationClick(conversation) {
+        if (this.state.selectMode) {
+            this.toggleSelected(conversation.id);
+        } else {
+            this.openConversation(conversation.id);
+        }
+    }
+
+    /** Sans liste : toutes les discussions non lues du compte, y compris celles pas encore chargées. */
+    async markConversationsRead(conversationIds = false) {
+        if (this.state.markingRead || !this.state.accountId) {
+            return;
+        }
+        this.state.sideMenu = false;
+        this.state.markingRead = true;
+        try {
+            const count = await this.orm.call("primetech.whatsapp.conversation", "wa_mark_all_read",
+                [this.state.accountId], { conversation_ids: conversationIds });
+            const ids = conversationIds && new Set(conversationIds);
+            for (const conversation of this.state.conversations) {
+                if (!ids || ids.has(conversation.id)) {
+                    conversation.unread_count = 0;
+                    conversation.marked_unread = false;
+                }
+            }
+            this.state.selectMode = false;
+            this.state.selectedIds = [];
+            this.notification.add(count ? `${count} discussion(s) marquée(s) comme lue(s).` : "Aucune discussion non lue.",
+                { type: count ? "success" : "info" });
+        } finally {
+            this.state.markingRead = false;
+        }
+    }
+
     async changeAccount(ev) {
+        this.state.selectMode = false;
+        this.state.selectedIds = [];
         const accountId = parseInt(ev.target.value);
         // Le compte choisi devient actif tout de suite : les nouveaux messages et les réponses
         // en cours de l'ancien compte ne remplacent plus la liste affichée.

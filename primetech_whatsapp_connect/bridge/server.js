@@ -1321,20 +1321,40 @@ app.get("/sessions/:id/avatar", async (req, res) => {
 });
 
 // Marque une discussion comme lue sur WhatsApp.
+/** Discussion lue dans Odoo : accusés de lecture + discussion marquée lue sur le téléphone. */
+async function readChat(s, jid) {
+  const keys = (s.store.messages[jid] || []).filter((m) => !m.from_me).slice(-20).map((m) => m.key).filter(Boolean);
+  if (keys.length) await s.socket.readMessages(keys);
+  // Les accusés de lecture ne suffisent pas à retirer la pastille du téléphone : la discussion est aussi
+  // marquée lue dans l'état partagé entre appareils (comme le fait WhatsApp Web).
+  const last = lastMessages(s, jid);
+  if (last.length) await s.socket.chatModify({ markRead: true, lastMessages: last }, jid).catch((error) =>
+    console.error(`Lecture non synchronisée avec le téléphone (${jid}) :`, error.message));
+  if (s.store.chats[jid]) s.store.chats[jid].unread = 0;
+  scheduleSave(s);
+}
+
 app.post("/sessions/:id/read", async (req, res) => {
   try {
-    const s = connectedSession(req.params.id);
-    const jid = req.body.jid;
-    const keys = (s.store.messages[jid] || []).filter((m) => !m.from_me).slice(-20).map((m) => m.key).filter(Boolean);
-    if (keys.length) await s.socket.readMessages(keys);
-    // Les accusés de lecture ne suffisent pas à retirer la pastille du téléphone : la discussion est aussi
-    // marquée lue dans l'état partagé entre appareils (comme le fait WhatsApp Web).
-    const last = lastMessages(s, jid);
-    if (last.length) await s.socket.chatModify({ markRead: true, lastMessages: last }, jid).catch((error) =>
-      console.error(`Lecture non synchronisée avec le téléphone (${jid}) :`, error.message));
-    if (s.store.chats[jid]) s.store.chats[jid].unread = 0;
-    scheduleSave(s);
+    await readChat(connectedSession(req.params.id), req.body.jid);
     res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+// « Tout marquer comme lu » : réponse immédiate, les discussions sont traitées l'une après l'autre
+// en arrière-plan (WhatsApp limite les rafales ; Odoo n'attend pas des dizaines d'appels).
+app.post("/sessions/:id/read-many", (req, res) => {
+  try {
+    const s = connectedSession(req.params.id);
+    const jids = [...new Set((req.body.jids || []).filter(Boolean))];
+    res.json({ ok: true, count: jids.length });
+    (async () => {
+      for (const jid of jids) {
+        await readChat(s, jid).catch((error) => console.error(`Lecture de ${jid} non transmise :`, error.message));
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+      console.log(`Session ${s.id} : ${jids.length} discussion(s) marquée(s) lue(s) depuis Odoo`);
+    })();
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
