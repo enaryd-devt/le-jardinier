@@ -20,16 +20,22 @@
     box-shadow: 0 0 0 2px #fff;
     pointer-events: none;
 }
-/* Barre latérale MuK : coin haut droit de l'icône (22 px, marge 11 px). */
+/* Barre latérale MuK (icône + nom) : au bout de la ligne, à droite du nom. */
 .mk_apps_sidebar .o_pt_wa_app_badge {
-    top: 1px;
-    right: auto;
-    left: 23px;
+    top: 4px;
+    right: 8px;
+    left: auto;
     min-width: 16px;
     height: 16px;
     padding: 0 4px;
     font-size: 10px;
     line-height: 16px;
+}
+/* Barre latérale réduite (icônes seules) : coin haut droit de l'icône (22 px, marge 11 px). */
+.mk_sidebar_type_small .mk_apps_sidebar .o_pt_wa_app_badge {
+    top: 1px;
+    right: auto;
+    left: 23px;
 }
 /* Menu d'accueil MuK : coin haut droit de l'icône centrée (70 px au plus). */
 .mk_app_menu .o_pt_wa_app_badge {
