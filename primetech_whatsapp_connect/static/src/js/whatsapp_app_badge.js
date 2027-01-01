@@ -4,7 +4,7 @@ import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
 import { busSubscribe } from "./whatsapp_common";
 
-const APP_XMLID = "primetech_whatsapp_connect.primetech_whatsapp_menu_root";
+const APP_SELECTOR = '[data-menu-xmlid="primetech_whatsapp_connect.primetech_whatsapp_menu_root"]';
 // Événements après lesquels le nombre de discussions non lues peut avoir changé.
 const EVENTS = [
     "primetech_whatsapp_message", "primetech_whatsapp_read",
@@ -28,10 +28,19 @@ export const whatsappAppBadgeService = {
         let paintFrame = null;
 
         // Ne modifie le DOM que si nécessaire : l'observateur ci-dessous ne boucle pas sur ses propres changements.
+        // Le nom de l'application courante, dans la barre du haut, porte aussi data-menu-xmlid : Odoo réutilise
+        // cet élément d'une application à l'autre, la pastille y resterait sur toutes. Seules les listes
+        // d'applications (barre latérale, menu d'accueil, ouverts hors de la barre du haut) la reçoivent.
+        const isAppEntry = (item) => item.matches(APP_SELECTOR) && !item.closest(".o_main_navbar");
         const paint = () => {
             paintFrame = null;
+            for (const badge of document.querySelectorAll(".o_pt_wa_app_badge")) {
+                if (!isAppEntry(badge.parentElement)) {
+                    badge.remove();
+                }
+            }
             const text = count > 99 ? "99+" : String(count);
-            for (const item of document.querySelectorAll(`[data-menu-xmlid="${APP_XMLID}"]`)) {
+            for (const item of [...document.querySelectorAll(APP_SELECTOR)].filter(isAppEntry)) {
                 let badge = item.querySelector(":scope > .o_pt_wa_app_badge");
                 if (!count) {
                     badge?.remove();
@@ -68,7 +77,9 @@ export const whatsappAppBadgeService = {
             busSubscribe(bus_service, event, scheduleRefresh);
         }
         // Les menus sont redessinés (ouverture du menu d'accueil, changement d'application) : on repeint.
-        new MutationObserver(schedulePaint).observe(document.body, { childList: true, subtree: true });
+        new MutationObserver(schedulePaint).observe(document.body, {
+            childList: true, subtree: true, attributes: true, attributeFilter: ["data-menu-xmlid"],
+        });
         document.addEventListener("visibilitychange", () => !document.hidden && refresh());
         setInterval(refresh, 60000);
         refresh();
