@@ -1,0 +1,39 @@
+/* Pastille des discussions non lues sur l'icône de l'application WhatsApp. */
+[data-menu-xmlid="primetech_whatsapp_connect.primetech_whatsapp_menu_root"] {
+    position: relative;
+}
+.o_pt_wa_app_badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 2;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #25d366;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    box-shadow: 0 0 0 2px #fff;
+    pointer-events: none;
+}
+/* Barre latérale MuK : coin haut droit de l'icône (22 px, marge 11 px). */
+.mk_apps_sidebar .o_pt_wa_app_badge {
+    top: 1px;
+    right: auto;
+    left: 23px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+}
+/* Menu d'accueil MuK : coin haut droit de l'icône centrée (70 px au plus). */
+.mk_app_menu .o_pt_wa_app_badge {
+    top: -6px;
+    right: auto;
+    left: calc(50% + 22px);
+}

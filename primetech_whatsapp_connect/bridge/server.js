@@ -1327,6 +1327,11 @@ app.post("/sessions/:id/read", async (req, res) => {
     const jid = req.body.jid;
     const keys = (s.store.messages[jid] || []).filter((m) => !m.from_me).slice(-20).map((m) => m.key).filter(Boolean);
     if (keys.length) await s.socket.readMessages(keys);
+    // Les accusés de lecture ne suffisent pas à retirer la pastille du téléphone : la discussion est aussi
+    // marquée lue dans l'état partagé entre appareils (comme le fait WhatsApp Web).
+    const last = lastMessages(s, jid);
+    if (last.length) await s.socket.chatModify({ markRead: true, lastMessages: last }, jid).catch((error) =>
+      console.error(`Lecture non synchronisée avec le téléphone (${jid}) :`, error.message));
     if (s.store.chats[jid]) s.store.chats[jid].unread = 0;
     scheduleSave(s);
     res.json({ ok: true });

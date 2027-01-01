@@ -640,6 +640,15 @@ class WhatsAppConversation(models.Model):
         }])
 
     @api.model
+    def wa_unread_total(self):
+        """Nombre de discussions non lues visibles par l'utilisateur : pastille de l'application WhatsApp."""
+        if not self.env.user.has_group("primetech_whatsapp_connect.group_primetech_whatsapp_user"):
+            return 0
+        return self.search_count([
+            ("archived", "=", False), "|", ("unread_count", ">", 0), ("marked_unread", "=", True),
+        ])
+
+    @api.model
     def wa_mark_read(self, conversation_id):
         conversation = self.browse(conversation_id).exists()
         if conversation and conversation.marked_unread:

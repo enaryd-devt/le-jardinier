@@ -1,7 +1,7 @@
 {
     "name": "PrimeTech WhatsApp Connect",
     "summary": "Conversations WhatsApp, documents, planification et campagnes",
-    "version": "18.0.1.24.1",
+    "version": "18.0.1.25.0",
     "category": "Discuss",
     "author": "PrimeTech",
     "license": "LGPL-3",
@@ -78,11 +78,13 @@ installé par le module. Sinon tout reste en place et sera réutilisé à la pro
     "assets": {
         "web.assets_backend": [
             "primetech_whatsapp_connect/static/src/css/whatsapp_icons.css",
+            "primetech_whatsapp_connect/static/src/css/whatsapp_app_badge.css",
             "primetech_whatsapp_connect/static/src/css/whatsapp_account.css",
             "primetech_whatsapp_connect/static/src/css/whatsapp_inbox.css",
             "primetech_whatsapp_connect/static/src/js/whatsapp_chatter.js",
             "primetech_whatsapp_connect/static/src/xml/whatsapp_hub.xml",
             "primetech_whatsapp_connect/static/src/js/whatsapp_common.js",
+            "primetech_whatsapp_connect/static/src/js/whatsapp_app_badge.js",
             "primetech_whatsapp_connect/static/src/xml/whatsapp_common.xml",
             "primetech_whatsapp_connect/static/src/js/whatsapp_voice.js",
             "primetech_whatsapp_connect/static/src/js/whatsapp_inbox.js",

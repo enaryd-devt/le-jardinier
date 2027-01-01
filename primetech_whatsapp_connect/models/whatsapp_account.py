@@ -781,8 +781,21 @@ class WhatsAppAccount(models.Model):
             newest = max(newest, stamp)
         if newest != since:
             self.live_sync_timestamp = newest
+        # Lu / non lu sur le téléphone : aligné pour toutes les discussions récentes, même sans nouveau message.
+        unread_by_jid = {chat["jid"]: int(chat["unread"]) for chat in chats
+                         if chat.get("jid") and chat.get("unread") is not None}
+        changed = False
+        for conversation in self.env["primetech.whatsapp.conversation"].search(
+                [("account_id", "=", self.id), ("jid", "in", list(unread_by_jid))]):
+            unread = unread_by_jid[conversation.jid]
+            if conversation.unread_count != unread:
+                conversation.unread_count = unread
+                changed = True
+                if not unread:
+                    self._notify_read(conversation)
         if created:
             _logger.info("WhatsApp : %s message(s) rattrapé(s) pour le compte %s", created, self.id)
+        if created or changed:
             for partner in self._whatsapp_users().partner_id:
                 partner._bus_send("primetech_whatsapp_refresh", {"account_id": self.id})
         return created
