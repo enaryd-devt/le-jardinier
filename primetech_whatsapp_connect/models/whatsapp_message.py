@@ -378,10 +378,13 @@ class WhatsAppMessage(models.Model):
     @api.model
     def receive_from_bridge(self, account, chat, payload):
         """Enregistre un message reçu ou envoyé depuis le téléphone (temps réel)."""
+        synced = bool(chat.get("name_synced"))  # connecteur récent : noms exacts du téléphone
         conversation = self.env["primetech.whatsapp.conversation"].find_or_create(
             account, chat.get("phone") or payload.get("phone"), jid=chat.get("jid") or payload.get("jid"),
             name=chat.get("name") or (payload.get("push_name") if not payload.get("from_me") else False),
             is_group=bool(chat.get("is_group")),
+            phone_name=(chat.get("name") or "") if synced else None,
+            push_name=(chat.get("push_name") or "") if synced else None,
         )
         if not conversation.avatar_checked_at:
             conversation._fetch_avatars(limit=1)

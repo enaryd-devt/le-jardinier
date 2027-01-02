@@ -155,7 +155,7 @@
                         <div class="o_pt_wa_thread_title" role="button" title="Afficher les infos" t-on-click="() => this.openProfile()">
                             <strong t-esc="conversation.name"/>
                             <small t-if="this.presenceLabel" class="o_pt_wa_presence" t-att-class="{ 'o_pt_wa_presence_typing': this.isTyping }" t-esc="this.presenceLabel"/>
-                            <small t-elif="!conversation.is_group">+<t t-esc="conversation.phone"/><t t-if="conversation.ephemeral"> · <i class="fa" data-icon="timer"/> éphémères</t></small>
+                            <small t-elif="!conversation.is_group"><t t-if="!conversation.saved_name and conversation.push_name">~<t t-esc="conversation.push_name"/></t><t t-else="">+<t t-esc="conversation.phone"/></t><t t-if="conversation.ephemeral"> · <i class="fa" data-icon="timer"/> éphémères</t></small>
                             <small t-else="">Groupe · cliquez pour les infos<t t-if="conversation.ephemeral"> · <i class="fa" data-icon="timer"/></t></small>
                         </div>
                         <div class="o_pt_wa_thread_actions">

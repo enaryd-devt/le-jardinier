@@ -32,6 +32,24 @@ def clean_display_name(value):
     return text
 
 
+def format_phone_number(digits):
+    """Numéro affiché comme sur le téléphone pour un contact non enregistré : +237 6 99 41 06 78."""
+    digits = "".join(char for char in (digits or "") if char.isdigit())
+    if not digits:
+        return ""
+    try:
+        import phonenumbers
+        number = phonenumbers.parse("+" + digits)
+        if phonenumbers.is_possible_number(number):
+            return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.INTERNATIONAL)
+    except Exception:  # bibliothèque absente ou numéro non reconnu
+        pass
+    if digits.startswith("237") and len(digits) == 12:  # Cameroun, comme l'affiche le téléphone
+        national = digits[3:]
+        return "+237 %s %s %s %s %s" % (national[0], national[1:3], national[3:5], national[5:7], national[7:9])
+    return "+" + digits
+
+
 # Nombre d'autocollants proposés dans le panneau d'envoi (compte WhatsApp puis échanges récents).
 STICKER_LIBRARY_SIZE = 96
 
@@ -49,7 +67,10 @@ class WhatsAppConversation(models.Model):
     phone = fields.Char(required=True, index=True, help="Format international sans le signe +.")
     jid = fields.Char(string="Identifiant WhatsApp", index=True, copy=False,
                       help="Identifiant de la discussion côté WhatsApp (contact, groupe…).")
-    whatsapp_name = fields.Char(string="Nom WhatsApp", help="Nom du contact ou du groupe sur WhatsApp.")
+    whatsapp_name = fields.Char(string="Nom WhatsApp", help="Nom affiché par le téléphone : contact enregistré "
+                                "dans son carnet d'adresses, ou nom du groupe.")
+    push_name = fields.Char(string="Nom choisi par le contact",
+                            help="Nom que le contact s'est donné sur WhatsApp (« ~Nom » sur le téléphone).")
     is_group = fields.Boolean(string="Groupe")
     unread_count = fields.Integer(string="Non lus", default=0)
     pin_order = fields.Integer(string="Épinglée", default=0,
@@ -81,11 +102,22 @@ class WhatsAppConversation(models.Model):
          "Une conversation existe déjà pour ce numéro et ce compte."),
     ]
 
-    @api.depends("partner_id", "whatsapp_name", "phone")
+    @api.depends("partner_id", "whatsapp_name", "push_name", "phone", "jid", "is_group", "account_id.web_session_id")
     def _compute_name(self):
+        """Même nom que sur le téléphone (compte WhatsApp Web) : contact enregistré dans son carnet,
+        nom du groupe, sinon le numéro. Compte API Meta (sans carnet) : contact Odoo d'abord."""
         for conversation in self:
-            conversation.name = (clean_display_name(conversation.partner_id.display_name)
-                                 or clean_display_name(conversation.whatsapp_name) or conversation.phone)
+            saved = clean_display_name(conversation.whatsapp_name)
+            if conversation.account_id.web_session_id and not conversation.is_group:
+                if (conversation.jid or "").endswith("@lid"):
+                    # Numéro masqué par WhatsApp : le nom choisi par le contact vaut mieux qu'un identifiant.
+                    name = saved or clean_display_name(conversation.push_name) or conversation.phone
+                else:
+                    name = saved or format_phone_number(conversation.phone) or conversation.phone
+            else:
+                name = (clean_display_name(conversation.partner_id.display_name) if not conversation.is_group else "") \
+                    or saved or conversation.phone
+            conversation.name = name
 
     @api.model
     def normalize_phone(self, phone):
@@ -129,7 +161,14 @@ class WhatsAppConversation(models.Model):
         return partner_model.search([("id", "in", ids)], limit=1) if ids else partner_model
 
     @api.model
-    def find_or_create(self, account, phone, partner=False, jid=False, name=False, is_group=False):
+    def find_or_create(self, account, phone, partner=False, jid=False, name=False, is_group=False,
+                       phone_name=None, push_name=None):
+        """phone_name / push_name (connecteur) : noms du téléphone, appliqués tels quels, même vides
+        (contact retiré du carnet -> le numéro s'affiche de nouveau, comme sur le téléphone)."""
+        if phone_name is not None and not phone_name and is_group:
+            phone_name = None  # nom du groupe pas encore reçu : on garde celui qu'on connaît
+        if phone_name is not None:
+            name = phone_name or False
         if jid:
             phone = self.normalize_phone(phone) or self.normalize_phone(jid)
         else:
@@ -149,13 +188,19 @@ class WhatsAppConversation(models.Model):
             conversation = self.create({
                 "account_id": account.id, "phone": phone, "partner_id": partner.id if partner else False,
                 "jid": jid or False, "whatsapp_name": name or False, "is_group": is_group,
+                "push_name": push_name or False,
             })
         else:
             values = {}
             if jid and not conversation.jid:
                 values["jid"] = jid
-            if name and name != conversation.whatsapp_name:
+            if phone_name is not None:
+                if (name or False) != (conversation.whatsapp_name or False):
+                    values["whatsapp_name"] = name or False
+            elif name and name != conversation.whatsapp_name:
                 values["whatsapp_name"] = name
+            if push_name is not None and (push_name or False) != (conversation.push_name or False):
+                values["push_name"] = push_name or False
             if not conversation.active:
                 values["active"] = True
             if not conversation.partner_id and not conversation.is_group and not is_group:
@@ -255,6 +300,9 @@ class WhatsAppConversation(models.Model):
             "id": self.id,
             "name": self.name or self.phone,
             "phone": self.phone,
+            # Contact non enregistré sur le téléphone : « ~Nom » qu'il s'est donné, affiché sous le numéro.
+            "saved_name": bool(clean_display_name(self.whatsapp_name)),
+            "push_name": clean_display_name(self.push_name),
             "jid": self.jid or "",
             "is_group": self.is_group,
             "partner_id": self.partner_id.id or False,

@@ -724,6 +724,10 @@ class WhatsAppAccount(models.Model):
                                             params={"limit": chat_limit}).get("chats", [])
             for chat in chats:
                 account._import_bridge_chat(chat, message_limit)
+            try:
+                account._sync_names_from_bridge()
+            except UserError as error:  # connecteur plus ancien sans /names : noms repris discussion par discussion
+                _logger.info("Noms WhatsApp non synchronisés : %s", error)
             Conversation.search([("account_id", "=", account.id)], limit=300)._fetch_avatars()
             try:
                 self.env["primetech.whatsapp.label"]._sync_account(account)
@@ -736,9 +740,12 @@ class WhatsAppAccount(models.Model):
         """Importe une discussion du connecteur et ses derniers messages manquants ; renvoie leur nombre."""
         self.ensure_one()
         Message = self.env["primetech.whatsapp.message"]
+        synced = bool(chat.get("name_synced"))  # connecteur récent : noms exacts du téléphone
         conversation = self.env["primetech.whatsapp.conversation"].find_or_create(
             self, chat.get("phone"), jid=chat.get("jid"), name=chat.get("name") or False,
             is_group=bool(chat.get("is_group")),
+            phone_name=(chat.get("name") or "") if synced else None,
+            push_name=(chat.get("push_name") or "") if synced else None,
         )
         payloads = self._bridge_request("GET", "/sessions/%s/messages" % self.web_session_id,
                                         params={"jid": chat.get("jid"), "limit": message_limit}).get("messages", [])
@@ -800,6 +807,38 @@ class WhatsAppAccount(models.Model):
                 partner._bus_send("primetech_whatsapp_refresh", {"account_id": self.id})
         return created
 
+    def _sync_names_from_bridge(self):
+        """Noms des discussions = noms du téléphone (carnet d'adresses, nom du groupe) ; renvoie le nombre modifié.
+
+        Un contact enregistré, renommé ou retiré du carnet sur le téléphone l'est aussi dans Odoo.
+        Un seul appel au connecteur ; seules les discussions dont le nom change sont écrites.
+        """
+        self.ensure_one()
+        entries = self._bridge_request("GET", "/sessions/%s/names" % self.web_session_id, timeout=30).get("names", [])
+        by_jid = {entry["jid"]: entry for entry in entries if entry.get("jid")}
+        if not by_jid:
+            return 0
+        changed = 0
+        conversations = self.env["primetech.whatsapp.conversation"].with_context(active_test=False).search(
+            [("account_id", "=", self.id), ("jid", "in", list(by_jid))])
+        for conversation in conversations:
+            entry = by_jid[conversation.jid]
+            values = {}
+            name = entry.get("name") or False
+            if (name or not conversation.is_group) and name != (conversation.whatsapp_name or False):
+                values["whatsapp_name"] = name
+            push = (entry.get("push_name") or False) if not conversation.is_group else conversation.push_name
+            if push != (conversation.push_name or False):
+                values["push_name"] = push
+            if values:
+                conversation.write(values)
+                changed += 1
+        if changed:
+            _logger.info("WhatsApp : %s nom(s) de discussion aligné(s) sur le téléphone (compte %s)", changed, self.id)
+            for partner in self._whatsapp_users().partner_id:
+                partner._bus_send("primetech_whatsapp_refresh", {"account_id": self.id})
+        return changed
+
     @api.model
     def _cron_sync_recent(self):
         """Synchronisation automatique de tous les comptes connectés, même sans rappel du connecteur."""
@@ -818,6 +857,13 @@ class WhatsAppAccount(models.Model):
             except Exception as error:
                 self.env.cr.rollback()
                 _logger.warning("Rattrapage WhatsApp impossible pour le compte %s : %s", account.id, error)
+                continue
+            try:
+                account._sync_names_from_bridge()
+                self.env.cr.commit()
+            except Exception as error:
+                self.env.cr.rollback()
+                _logger.info("Noms WhatsApp non synchronisés pour le compte %s : %s", account.id, error)
         return True
 
     def _sync_history_pages_from_bridge(self, jids):

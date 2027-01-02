@@ -155,6 +155,46 @@ function contactName(store, jid) {
   return contact.name || contact.notify || contact.verifiedName || "";
 }
 
+/**
+ * Noms du carnet d'adresses du téléphone par numéro (jid @s.whatsapp.net). WhatsApp range souvent le
+ * contact enregistré sous son identifiant LID : on le rattache au numéro (phoneNumber, lid).
+ * Index recalculé à la demande après chaque changement de contacts (session.nameIndex = null).
+ */
+function nameIndex(session) {
+  if (session.nameIndex) return session.nameIndex;
+  const index = new Map();
+  const contacts = session.store.contacts;
+  for (const [id, contact] of Object.entries(contacts)) {
+    if (!contact?.name) continue;
+    if (id.endsWith("@s.whatsapp.net")) index.set(id, contact.name);
+    if (contact.phoneNumber) {
+      const pn = jidNormalizedUser(contact.phoneNumber);
+      if (!index.has(pn)) index.set(pn, contact.name);
+    }
+  }
+  for (const [id, contact] of Object.entries(contacts)) {
+    // Contact connu par son numéro, dont le nom enregistré est porté par son LID.
+    if (id.endsWith("@s.whatsapp.net") && !index.has(id) && contact?.lid && contacts[contact.lid]?.name) {
+      index.set(id, contacts[contact.lid].name);
+    }
+  }
+  session.nameIndex = index;
+  return index;
+}
+
+/** Nom affiché par le téléphone : nom du groupe, ou nom enregistré dans le carnet (vide sinon : numéro). */
+function phoneName(session, jid) {
+  if (jid.endsWith("@g.us")) return session.store.chats[jid]?.name || "";
+  return session.store.contacts[jid]?.name || nameIndex(session).get(jid) || "";
+}
+
+/** Nom que le contact s'est donné sur WhatsApp (« ~Nom » sur le téléphone pour un numéro non enregistré). */
+function pushName(session, jid) {
+  const contact = session.store.contacts[jid] || {};
+  const lid = contact.lid && session.store.contacts[contact.lid];
+  return contact.notify || lid?.notify || contact.verifiedName || "";
+}
+
 function upsertChat(session, jid, values = {}) {
   if (isIgnoredJid(jid)) return null;
   const chats = session.store.chats;
@@ -414,6 +454,11 @@ function storeMessage(session, simple, rawKey, msg) {
     name: simple.is_group ? undefined : (!simple.from_me ? simple.push_name : undefined),
   });
   if (chat && !simple.is_group && !chat.name && simple.push_name && !simple.from_me) chat.name = simple.push_name;
+  // Le pushName reste un nom secondaire : le nom affiché est celui du carnet du téléphone (phoneName).
+  if (!simple.is_group && !simple.from_me && simple.push_name) {
+    const contact = session.store.contacts[simple.jid] || (session.store.contacts[simple.jid] = { id: simple.jid });
+    if (contact.notify !== simple.push_name) contact.notify = simple.push_name;
+  }
 }
 
 /** Télécharge un média : { media } ou { error } (trop volumineux, expiré chez WhatsApp…). */
@@ -694,7 +739,10 @@ function chatPayload(session, chat) {
   return {
     jid: chat.jid,
     phone: phoneFromJid(chat.jid),
-    name: chat.name || contactName(session.store, chat.jid) || "",
+    // Même nom que le téléphone : carnet d'adresses ou nom du groupe ; vide = Odoo affiche le numéro.
+    name: phoneName(session, chat.jid),
+    push_name: chat.jid.endsWith("@g.us") ? "" : pushName(session, chat.jid),
+    name_synced: true,
     is_group: chat.jid.endsWith("@g.us"),
     timestamp: chat.timestamp || 0,
     pinned: chat.pinned || 0,
@@ -818,6 +866,7 @@ async function startSession(id, callbackUrl, secret, db) {
   socket.ev.on("messaging-history.set", async ({ chats = [], contacts = [], messages = [] }) => {
     const historyJids = new Set();
     for (const contact of contacts) session.store.contacts[contact.id] = { ...session.store.contacts[contact.id], ...contact };
+    session.nameIndex = null;
     for (const chat of chats) {
       upsertChat(session, await toPnJid(session, chat.id, chat.pnJid), {
         name: chat.name || chat.subject,
@@ -850,10 +899,12 @@ async function startSession(id, callbackUrl, secret, db) {
       if (contact.phoneNumber) session.store.contacts[jidNormalizedUser(contact.phoneNumber)] = { ...session.store.contacts[contact.id] };
       if (session.store.chats[contact.id] && !session.store.chats[contact.id].name) session.store.chats[contact.id].name = contactName(session.store, contact.id);
     }
+    session.nameIndex = null; // contact enregistré, renommé ou supprimé sur le téléphone
     scheduleSave(session);
   });
   socket.ev.on("contacts.update", (updates) => {
     for (const update of updates) session.store.contacts[update.id] = { ...session.store.contacts[update.id], ...update };
+    session.nameIndex = null;
     scheduleSave(session);
   });
   socket.ev.on("chats.upsert", async (chats) => {
@@ -1197,6 +1248,17 @@ app.get("/sessions/:id/chats", (req, res) => {
     .slice(0, limit)
     .map((chat) => chatPayload(s, chat));
   res.json({ chats });
+});
+
+// Noms affichés par le téléphone pour toutes les discussions (synchronisation des noms dans Odoo).
+app.get("/sessions/:id/names", (req, res) => {
+  const s = sessions.get(req.params.id);
+  if (!s) return res.json({ names: [] });
+  const names = Object.values(s.store.chats)
+    .filter((chat) => !isIgnoredJid(chat.jid))
+    .map((chat) => ({ jid: chat.jid, name: phoneName(s, chat.jid),
+      push_name: chat.jid.endsWith("@g.us") ? "" : pushName(s, chat.jid) }));
+  res.json({ names });
 });
 
 // Derniers messages d'une discussion (sans contenu des médias).
